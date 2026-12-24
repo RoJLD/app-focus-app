@@ -1,0 +1,42 @@
+[
+ {
+  "v": 1,
+  "project": "orchard",
+  "today": "2026-01-01",
+  "entries": [
+   {"id": "ddr-2026-01-01-pick-a-rootstock", "kind": "decision", "title": "Pick a rootstock", "minutes": 2, "due": "2026-01-10",
+    "band": "now", "score": 80.0, "how": "brain decision answer ddr-2026-01-01-pick-a-rootstock <option>",
+    "held": [{"id": "wi-orchard-plant", "type": "WorkItem", "priority": "P1", "p50": "2026-01-05"}], "project": "orchard"},
+   {"id": "wi-orchard-prune:external_blocker", "kind": "action", "title": "Install the pruning saw", "minutes": 5, "due": "",
+    "band": "week", "score": 40.0, "item": "wi-orchard-prune", "how": "brain queue done wi-orchard-prune:external_blocker",
+    "held": [{"id": "ms-orchard-spring", "type": "Milestone", "priority": "", "p50": "2026-01-03"}], "project": "orchard"},
+   {"id": "wi-orchard-prune:open", "kind": "decision", "title": "Which branches first?", "minutes": 1, "due": "",
+    "band": "week", "score": 20.0, "item": "wi-orchard-prune", "how": "brain item set wi-orchard-prune props.open=", "held": [],
+    "project": "orchard"},
+   {"id": "spec-orchard-layout:3", "kind": "decision", "title": "Rows north-south?", "minutes": 1, "due": "",
+    "band": "later", "score": 5.0, "how": "answer in spec-orchard-layout", "held": [], "project": "orchard"},
+   {"id": "spec-orchard-layout:4", "kind": "decision", "title": "Rows how far apart (≈ 4 m → 5 m)?", "minutes": 1, "due": "",
+    "band": "later", "score": 3.0, "how": "answer in spec-orchard-layout", "held": [], "project": "orchard"}
+  ],
+  "counts": {"decision": 4, "action": 1, "permission": 0}
+ },
+ {
+  "v": 1,
+  "project": "lighthouse",
+  "entries": [
+   {"id": "perm-0a1b2c", "kind": "permission", "title": "Allow \"git push\"\nto 50% of $REMOTES & <mirrors>", "minutes": 1,
+    "due": "", "band": "week", "score": 60.0, "how": "brain permissions allow perm-0a1b2c", "held": [], "project": "lighthouse",
+    "an_engine_key": {"kept": "and ignored"}}
+  ],
+  "counts": {"decision": 0, "action": 0, "permission": 1}
+ },
+ {
+  "v": 1,
+  "project": "(other folders)",
+  "entries": [
+   {"id": "perm-ffff", "kind": "permission", "title": "A denial outside every project", "minutes": 1, "due": "",
+    "band": "now", "score": 90.0, "how": "", "held": [], "project": "(other folders)"}
+  ],
+  "counts": {"decision": 0, "action": 0, "permission": 1}
+ }
+]
