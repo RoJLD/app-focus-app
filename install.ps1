@@ -67,6 +67,7 @@ function Get-ConnectorExe {
 function Get-Tailscale {
     $cmd = Get-Command tailscale -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
+    if (-not $env:ProgramFiles) { return $null }      # not Windows
     $exe = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
     if (Test-Path -LiteralPath $exe) { return $exe }
     return $null
@@ -92,7 +93,7 @@ function Test-Served {
 # The profile of the connector answering on $Port: none, local or network.
 function Get-ServerProfile {
     try { $r = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/me" -TimeoutSec 2; if ($r.profile) { $r.profile } else { 'local' } }
-    catch [System.Net.WebException] { if ($_.Exception.Response) { 'other' } else { 'none' } }
+    catch { if ($_.Exception.PSObject.Properties['Response'] -and $_.Exception.Response) { 'other' } else { 'none' } }
 }
 function Test-Entry { try { (Invoke-RestMethod -Uri "$Origin/api/me" -TimeoutSec 5).ok -eq $true } catch { $false } }
 function Stop-Connector {

@@ -141,6 +141,10 @@ class Broker:
             self.readers.pop(conn, None)
 
     def close(self):
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)     # Linux: close() alone leaves the blocked accept() listening
+        except OSError:
+            pass                                     # Windows refuses it on a listening socket
         self.sock.close()
 
 
