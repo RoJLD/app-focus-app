@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """Plantes' round on the focus app's break screen.
 
 After a session ends ``completed``, the focus app announces it on the hub's bus (``hub/focus/session_fin``, :mod:`.bus`).

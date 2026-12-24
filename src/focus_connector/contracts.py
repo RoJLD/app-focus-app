@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """The three messages of the focus app (ADR-001 v1.1.0) and the connector's error codes.
 
 The schema file beside this module (``canonical_focus_task.schema.json``) is the contract: ``canonical_focus_task``,

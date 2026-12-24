@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """The Brain connector: ``fetchTasks(since_ms)`` and ``applyOutcome(event)`` of ADR-001, over a queue snapshot.
 
 The engine's queue export takes about 20 s and ``fetchTasks`` must answer within 3 s, so the connector answers from

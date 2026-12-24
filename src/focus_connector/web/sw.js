@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Service Worker PWA (cache statique + repli hors ligne). Les appels au connecteur (./api/…) ne passent
 // jamais par le cache : hors ligne, la page garde ses tâches et sa file d'envoi dans IndexedDB.
 

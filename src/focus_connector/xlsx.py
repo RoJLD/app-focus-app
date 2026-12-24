@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """A workbook of multiple-choice questions read as revision cards, with the standard library only (an ``.xlsx`` is a
 zip of XML parts), and never written.
 

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """``focus-connector``: the Brain connector of the focus app on the PC.
 
     focus-connector serve [--port 8765] [--brain CMD] [--root DIR] [--state DIR] [--refresh S] [--origin URL --via HOST]

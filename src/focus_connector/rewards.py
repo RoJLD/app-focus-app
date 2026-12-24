@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """A reward from Envies' pool after a completed session (the owner's brain, decision LG-3; Envies' SPEC §4).
 
 Envies publishes its reward pool as the retained state ``hub/envies/etat/recompenses``: the open entries marked

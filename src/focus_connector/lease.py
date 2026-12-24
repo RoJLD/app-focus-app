@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """ActiveSessionSync: the one session lease of the focus app, held by one device at a time, and the rule that
 counts each instant of focus once.
 

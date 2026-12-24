@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """The focus app on the hub's bus (hub-apps ``docs/bus.md``, ADR-015 and ADR-019 there; ADR of this repo of 2026-12-07):
 ``hub/focus/session_fin`` once per session outcome the Brain's ledger recorded, so that another app (Radar's reward
 mode) learns that a session ended.

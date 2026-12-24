@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.org/schemas/canonical_focus_task.schema.json",
   "title": "Focus Contracts v1.1 (CanonicalFocusTask, SessionOutcomeEvent, ActiveSessionLease)",
-  "spdx_license": "Apache-2.0",
+  "spdx_license": "PolyForm-Noncommercial-1.0.0",
   "$defs": {
     "canonical_focus_task": {
       "type": "object",

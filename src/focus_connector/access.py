@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """Who may call the connector: the PC's own page, or a paired device through the network profile.
 
 **The profile** (``<state>/profile.json``, ``v`` :data:`PROFILE_V`), written by ``install.ps1``: ``local`` (no file:

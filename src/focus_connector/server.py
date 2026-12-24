@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """The connector's HTTP server: the PWA, its calls and the session lease, on the loopback interface only (RISK-05:
 nothing listens on the network; the phone's path is the network profile's, through Tailscale serve).
 

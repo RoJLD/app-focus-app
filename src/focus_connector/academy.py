@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """The Academy deck: the owner's revision cards as one focus task per deck, and the review scheduler kept with the
 deck (slice 2, ``spec-brain-focus-app`` §2.3 and §4).
 

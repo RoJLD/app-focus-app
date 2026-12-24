@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """The connector's two calls to the Brain's engine, as subprocesses (the engine's own commands, never its files).
 
 - :func:`queue` runs ``brain [--root R] queue --all --json`` and returns the queue documents (one per project). The

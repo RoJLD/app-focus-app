@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """The Brain's queue mapped to the app's tasks, and the app's outcomes mapped to the Brain's focus ledger.
 
 **Ids (FA-2, a one-way door).** A Brain task's ``external_ref`` is ``brain:<project id>:<item or DDR id>`` and its
