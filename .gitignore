@@ -1,0 +1,11 @@
+# machine-local state lives in <BRAIN_HOME> (~/.brain), never here
+__pycache__/
+.venv/
+*.local.json
+.coverage
+__pycache__/
+*.egg-info/
+reports/
+data/
+.env
+.dev.vars

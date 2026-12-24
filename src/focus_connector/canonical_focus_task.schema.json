@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/schemas/canonical_focus_task.schema.json",
+  "title": "Focus Contracts v1.1 (CanonicalFocusTask, SessionOutcomeEvent, ActiveSessionLease)",
+  "spdx_license": "Apache-2.0",
+  "$defs": {
+    "canonical_focus_task": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "task_id",
+        "source",
+        "external_ref",
+        "title",
+        "task_type",
+        "estimated_min",
+        "energy_cost",
+        "aversion_score",
+        "priority_signals",
+        "backlink_uri",
+        "fallback_url",
+        "updated_at_ms"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.1.0" },
+        "task_id": { "type": "string", "format": "uuid" },
+        "source": { "type": "string", "enum": ["brain", "academy", "todo", "mock"] },
+        "external_ref": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "task_type": {
+          "type": "string",
+          "enum": ["memorization", "deep_focus", "physical", "admin"]
+        },
+        "estimated_min": { "type": "integer", "minimum": 1, "maximum": 480 },
+        "energy_cost": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "aversion_score": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "priority_signals": {
+          "type": "object",
+          "required": ["source_priority", "due_count"],
+          "properties": {
+            "source_priority": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "due_count": { "type": "integer", "minimum": 0 },
+            "deadline_iso": { "type": ["string", "null"], "format": "date" }
+          }
+        },
+        "backlink_uri": { "type": "string", "minLength": 1 },
+        "fallback_url": { "type": "string", "format": "uri" },
+        "updated_at_ms": { "type": "integer", "minimum": 0 },
+        "project_context": {
+          "type": "object",
+          "required": ["project_slug"],
+          "properties": {
+            "project_slug": { "type": "string" },
+            "deadline_iso": { "type": ["string", "null"], "format": "date" }
+          }
+        },
+        "academy_deck": {
+          "type": "object",
+          "required": ["deck_id", "due_count", "study_mode", "cards"],
+          "properties": {
+            "deck_id": { "type": "string" },
+            "due_count": { "type": "integer", "minimum": 0 },
+            "study_mode": {
+              "type": "string",
+              "enum": ["active_recall", "feynman", "blurting", "mnemonic"]
+            },
+            "cards": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["card_id", "prompt", "answer", "is_new"],
+                "properties": {
+                  "card_id": { "type": "string" },
+                  "prompt": { "type": "string" },
+                  "answer": { "type": "string" },
+                  "hint": { "type": "string" },
+                  "is_new": { "type": "boolean" },
+                  "ease_bucket": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "session_outcome_event": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "event_id",
+        "session_id",
+        "task_id",
+        "device_id",
+        "started_at_ms",
+        "ended_at_ms",
+        "actual_min",
+        "outcome",
+        "post_energy",
+        "card_results"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.1.0" },
+        "event_id": { "type": "string", "format": "uuid" },
+        "session_id": { "type": "string", "format": "uuid" },
+        "task_id": { "type": "string", "format": "uuid" },
+        "device_id": { "type": "string", "minLength": 1 },
+        "started_at_ms": { "type": "integer", "minimum": 0 },
+        "ended_at_ms": { "type": "integer", "minimum": 0 },
+        "actual_min": { "type": "integer", "minimum": 0 },
+        "outcome": {
+          "type": "string",
+          "enum": ["completed", "partial", "paused", "blocked", "aborted"]
+        },
+        "post_energy": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "card_results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["card_id", "rating", "response_ms"],
+            "properties": {
+              "card_id": { "type": "string" },
+              "rating": { "type": "integer", "minimum": 1, "maximum": 4 },
+              "response_ms": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "active_session_lease": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "session_id",
+        "task_id",
+        "holder_device_id",
+        "state",
+        "expires_at_ms",
+        "revision"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.1.0" },
+        "session_id": { "type": "string", "format": "uuid" },
+        "task_id": { "type": "string", "format": "uuid" },
+        "holder_device_id": { "type": "string", "minLength": 1 },
+        "state": { "type": "string", "enum": ["running", "paused", "completed"] },
+        "ends_at_ms": { "type": ["integer", "null"], "minimum": 0 },
+        "remaining_sec_when_paused": { "type": ["integer", "null"], "minimum": 0 },
+        "expires_at_ms": { "type": "integer", "minimum": 0 },
+        "revision": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

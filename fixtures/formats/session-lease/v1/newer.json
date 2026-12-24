@@ -1,0 +1,26 @@
+{
+ "v": 1,
+ "revision": 7,
+ "people": {"default": "an optional field of a newer release"},
+ "lease": {
+  "schema_version": "1.1.0",
+  "session_id": "019378a0-3000-7000-8000-0000000000b1",
+  "task_id": "0b1f6c1e-2a4d-5f6e-8a9b-0c1d2e3f4a5b",
+  "holder_device_id": "phone-orchard",
+  "state": "paused",
+  "ends_at_ms": null,
+  "remaining_sec_when_paused": 540,
+  "expires_at_ms": 1767258960000,
+  "revision": 7
+ },
+ "grants": [
+  {"session_id": "019378a0-3000-7000-8000-0000000000b1", "task_id": "0b1f6c1e-2a4d-5f6e-8a9b-0c1d2e3f4a5b",
+   "device_id": "pc-orchard", "from_ms": 1767258000000, "to_ms": 1767258600000},
+  {"session_id": "019378a0-3000-7000-8000-0000000000b1", "task_id": "0b1f6c1e-2a4d-5f6e-8a9b-0c1d2e3f4a5b",
+   "device_id": "phone-orchard", "from_ms": 1767258600000, "to_ms": null}
+ ],
+ "counted": {
+  "019378a0-3000-7000-8000-0000000000c1": {"at_ms": 1767258615000, "minutes": 10, "claimed": 10, "trimmed_ms": 15000,
+                                            "spans": [[1767258000000, 1767258600000]]}
+ }
+}

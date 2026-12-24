@@ -1,0 +1,14 @@
+{
+ "v": 1,
+ "deck_id": "orchard",
+ "title": "Orchard",
+ "source": {"kind": "xlsx-mcq", "path": "quiz.xlsx", "sheet": "Questions"},
+ "deadline_iso": "2026-01-20",
+ "new_per_day": 3,
+ "session_cards": 4,
+ "cards": {
+  "q1": {"box": 2, "due": "2026-01-01", "seen": "2025-12-28", "reviews": 2, "lapses": 0, "last": "2025-12-30T09:00:00.000Z", "hash": "4c3f1c8c05605e9e"},
+  "q2": {"box": 1, "due": "2026-01-05", "seen": "2025-12-31", "reviews": 1, "lapses": 0, "last": "2025-12-31T09:00:00.000Z", "hash": "800e1ec691838095"}
+ },
+ "applied": {"019378a0-4000-7000-8000-000000000001": "2025-12-31T09:00:00.000Z"}
+}

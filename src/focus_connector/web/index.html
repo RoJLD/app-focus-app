@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Focus V1.1 — Brain × Academy</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-alt: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .sync-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+    }
+    select, button, input {
+      font-family: inherit;
+      font-size: 0.88rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      padding: 8px 12px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.primary {
+      background: var(--accent-strong);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.success {
+      background: rgba(34, 197, 94, 0.18);
+      border-color: var(--success);
+      color: #86efac;
+    }
+    button.warn {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--warn);
+      color: #fcd34d;
+    }
+    button.danger {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: var(--danger);
+      color: #fca5a5;
+    }
+    main {
+      max-width: 1200px;
+      margin: 24px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 880px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card h2 {
+      margin: 0 0 12px 0;
+      font-size: 1rem;
+      color: var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .task-item {
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .task-item.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .task-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .pill {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.12);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .pill.source-academy { color: #c084fc; border-color: rgba(192, 132, 252, 0.4); }
+    .pill.source-brain { color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); }
+    .pill.source-todo { color: #4ade80; border-color: rgba(74, 222, 128, 0.4); }
+    .timer-box {
+      text-align: center;
+      padding: 24px 16px;
+      background: var(--panel-alt);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .break-box {
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      background: rgba(34, 197, 94, 0.08);
+    }
+    .break-round {
+      margin-top: 8px;
+      font-size: 0.95rem;
+    }
+    .break-round a { color: var(--accent); margin-left: 6px; }
+    .break-plants { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .break-reward { margin-top: 12px; }
+    .break-reward-title { font-size: 0.9rem; margin-bottom: 6px; }
+    .break-reward-offer { display: flex; flex-wrap: wrap; gap: 8px; }
+    .break-reward-offer button { text-align: left; }
+    .break-reward-offer small { display: block; color: var(--muted); font-size: 0.75rem; }
+    .break-reward-picked { font-size: 0.95rem; color: #4ade80; }
+    .timer-display {
+      font-size: 3.4rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+      margin: 8px 0;
+    }
+    .timer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .flashcard-box {
+      background: #0f172a;
+      border: 1px solid #3b82f6;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .flashcard-prompt {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin: 10px 0;
+      white-space: pre-line;
+    }
+    .flashcard-answer {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #dcfce7;
+    }
+    .rating-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .outbox-log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      color: #cbd5e1;
+    }
+    .lease-banner {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .lease-banner.visible { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .hidden { display: none !important; }
+    .points-total { font-size: 2rem; font-weight: 700; color: #86efac; line-height: 1.1; }
+    .reward-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px;
+      margin-bottom: 8px; background: var(--panel-alt); font-size: 0.86rem;
+    }
+    .reward-row .actions { display: flex; gap: 6px; }
+    .reward-row button { padding: 5px 9px; font-size: 0.8rem; }
+    .reward-form { display: grid; grid-template-columns: minmax(0, 1fr) 80px auto; gap: 6px; margin-top: 8px; }
+    .reward-form input { min-width: 0; width: 100%; }
+    main > * { min-width: 0; }
+    .field-error { color: #fca5a5; font-size: 0.78rem; min-height: 1.1em; margin-top: 4px; }
+    .history { font-size: 0.78rem; color: var(--muted); max-height: 140px; overflow: auto; margin-top: 10px; }
+    .muted-note { font-size: 0.75rem; color: var(--muted); }
+    a { color: var(--accent); }
+    .energy-row { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+    .energy-row select { padding: 5px 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Focus V1.1</span>
+      <span class="badge">Brain × Academy</span>
+    </div>
+    <div class="sync-bar">
+      <span class="badge" id="deviceLabel">Appareil : …</span>
+      <button id="pairBtn" type="button" class="hidden">Appairer un téléphone</button>
+      <button id="toggleOfflineBtn" type="button">Mode : En ligne</button>
+    </div>
+  </header>
+
+  <main>
+    <div style="display: flex; flex-direction: column; gap: 20px;">
+      <section class="card hidden" id="pairCard">
+        <h2><span id="pairTitle">Appairer cet appareil</span></h2>
+        <p class="muted-note" id="pairHelp" style="margin-top: 0;"></p>
+        <form id="pairForm" class="reward-form hidden" novalidate>
+          <input id="pairCode" type="text" placeholder="XXXX-XXXX" autocomplete="one-time-code" autocapitalize="characters" aria-label="Code d'appairage" />
+          <input id="pairName" type="text" placeholder="Nom de l'appareil" aria-label="Nom de l'appareil" />
+          <button type="submit">Appairer</button>
+        </form>
+        <div id="pairError" class="field-error" role="alert"></div>
+      </section>
+
+      <section class="card">
+        <h2>
+          <span>Tâches</span>
+          <span class="badge" id="taskCountBadge">0</span>
+        </h2>
+        <p class="muted-note" style="margin-top: 0;">
+          Contrat <code>CanonicalFocusTask v1.1.0</code> — score calculé localement à partir des <code>priority_signals</code>.
+        </p>
+        <p class="muted-note" id="sourceNote" role="status"></p>
+        <div class="task-list" id="taskList"></div>
+      </section>
+
+      <section class="card">
+        <h2><span>Points & récompenses</span></h2>
+        <div class="points-total"><span id="pointsTotal">0</span> pts</div>
+        <p class="muted-note" style="margin: 4px 0 12px;">
+          1 pt par minute × bonus d'aversion (+25 % par niveau au-dessus de 1), +1 par carte révisée, +5 par session terminée. Session interrompue : moitié des minutes.
+        </p>
+        <div id="rewardList"></div>
+        <form id="rewardForm" class="reward-form" novalidate>
+          <input id="rewardLabel" type="text" placeholder="Nouvelle récompense" aria-label="Nom de la récompense" />
+          <input id="rewardCost" type="number" min="1" step="1" placeholder="Coût" aria-label="Coût en points" />
+          <button type="submit">Ajouter</button>
+        </form>
+        <div id="rewardError" class="field-error" role="alert"></div>
+        <div class="history" id="pointsHistory"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div id="leaseBanner" class="lease-banner">
+        <span id="leaseBannerText">Session détenue par un autre appareil (lecture seule).</span>
+        <button id="takeoverBtn" class="warn" type="button">Reprendre ici</button>
+      </div>
+      <p class="muted-note" id="leaseNote" role="status" style="margin-top: 0;"></p>
+
+      <h2>
+        <span id="activeTaskTitle">Sélectionnez une tâche</span>
+        <span class="badge" id="leaseRevisionBadge">Bail rev #0</span>
+      </h2>
+      <div id="activeTaskDetails" style="font-size: 0.83rem; color: var(--muted); margin-bottom: 14px;"></div>
+
+      <div class="timer-box">
+        <div style="font-size: 0.8rem; color: var(--muted);" id="timerStateLabel">PRÊT</div>
+        <div class="timer-display" id="timerDisplay">25:00</div>
+        <div style="font-size: 0.78rem; color: var(--muted);" id="backlinkDisplay"></div>
+        <div class="timer-controls">
+          <button id="startPauseBtn" class="primary" type="button">Démarrer</button>
+          <button id="fastForwardBtn" type="button" title="Test : avance le minuteur d'une minute">+1 min (test)</button>
+          <button id="completeSessionBtn" class="success" type="button">Terminer</button>
+          <button id="abortSessionBtn" class="danger" type="button">Interrompre</button>
+          <button id="newSessionBtn" type="button" class="hidden">Nouvelle session</button>
+        </div>
+        <div class="energy-row">
+          <label for="energySelect">Énergie après la session</label>
+          <select id="energySelect">
+            <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option>
+            <option value="4">4</option><option value="5">5</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- La pause après une session terminée : la tournée que Plantes propose sur le bus du hub (hub/plantes/pause). -->
+      <div id="breakPanel" class="break-box hidden" role="status">
+        <strong style="color: #4ade80;">Pause</strong>
+        <span style="font-size: 0.85rem; color: var(--muted);"> · session terminée, lève les yeux de l'écran.</span>
+        <div id="breakRound" class="break-round hidden">
+          <span id="breakRoundText"></span><a id="breakRoundLink" class="hidden" target="_blank" rel="noopener">ouvrir Plantes</a>
+          <div id="breakRoundPlants" class="break-plants"></div>
+        </div>
+        <!-- La récompense : trois entrées du pool d'Envies (hub/envies/etat/recompenses) ; le choix part sur hub/focus/recompense_choisie. -->
+        <div id="breakReward" class="break-reward hidden">
+          <div id="breakRewardTitle" class="break-reward-title">Récompense : choisis-en une</div>
+          <div id="breakRewardOffer" class="break-reward-offer"></div>
+          <div id="breakRewardPicked" class="break-reward-picked hidden"></div>
+          <div id="breakRewardError" class="field-error" role="alert"></div>
+        </div>
+      </div>
+
+      <div id="academyPanel" class="flashcard-box hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong style="color: #93c5fd;">Academy (J4) — cartes dues en session</strong>
+          <span class="badge" id="cardProgressBadge">Carte 1 / 3</span>
+        </div>
+        <div class="flashcard-prompt" id="cardPrompt"></div>
+        <div style="font-size: 0.8rem; color: var(--muted);" id="cardHint"></div>
+        <div style="margin-top: 12px;">
+          <button id="revealAnswerBtn" type="button">Afficher la réponse</button>
+        </div>
+        <div id="cardAnswerBox" class="flashcard-answer hidden">
+          <div id="cardAnswer"></div>
+          <div class="rating-row">
+            <button type="button" class="danger" data-rating="1">1 · À revoir</button>
+            <button type="button" class="warn" data-rating="2">2 · Difficile</button>
+            <button type="button" class="primary" data-rating="3">3 · Correct</button>
+            <button type="button" class="success" data-rating="4">4 · Facile</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+        <strong style="font-size: 0.9rem;">File d'envoi (<code>SessionOutcomeEvent</code>)</strong>
+        <button id="flushOutboxBtn" type="button">Synchroniser (<span id="outboxPendingCount">0</span>)</button>
+      </div>
+      <div id="outboxLog" class="outbox-log">Aucun événement émis pour le moment.</div>
+      <p class="muted-note" id="storageNote"></p>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const SCHEMA_VERSION = "1.1.0";
+    const LEASE_TTL_MS = 45000;
+    const HEARTBEAT_MS = 15000;
+    const DAY_MS = 86400000;
+
+    // Les tâches viennent du connecteur local (fetchTasks), jamais d'un jeu codé en dur ;
+    // la dernière liste reçue est gardée dans IndexedDB pour le mode hors ligne.
+    const API = "./api";
+    const FETCH_TIMEOUT_MS = 3000;     // ADR-001 : fetchTasks répond en 3 s, sinon cache local
+    const RETRY_MIN_MS = 1000;         // file d'envoi : retry exponentiel 1 s → 60 s
+    const RETRY_MAX_MS = 60000;
+    const TASKS_REFRESH_MS = 60000;
+    const PAUSE_POLL_MS = 3000;        // la tournée de Plantes pour la pause : demandée toutes les 3 s…
+    const PAUSE_POLL_FOR_MS = 180000;  // …pendant 3 min après la fin de la session
+    const CODE_NAMES = {
+      1: "SCHEMA_MISMATCH", 2: "AUTH_EXPIRED", 3: "SOURCE_UNREACHABLE",
+      4: "DUPLICATE_EVENT_IGNORED", 5: "BACKLINK_NOT_FOUND"
+    };
+
+    const DEFAULT_REWARDS = [
+      { id: "r-game", label: "Partie de jeu vidéo (30 min)", cost: 50 },
+      { id: "r-episode", label: "Épisode de série", cost: 40 },
+      { id: "r-coffee", label: "Pause café dehors", cost: 15 },
+      { id: "r-evening", label: "Soirée libre sans culpabilité", cost: 200 }
+    ];
+
+    // ---------- Utilitaires ----------
+
+    function uuidv7() {
+      const b = new Uint8Array(16);
+      crypto.getRandomValues(b);
+      let ts = BigInt(Date.now());
+      for (let i = 5; i >= 0; i--) { b[i] = Number(ts & 0xffn); ts >>= 8n; }
+      b[6] = (b[6] & 0x0f) | 0x70;
+      b[8] = (b[8] & 0x3f) | 0x80;
+      const h = Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+      return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+    }
+
+    function formatSeconds(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, "0");
+      const s = Math.floor(sec % 60).toString().padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function el(tag, props = {}, children = []) {
+      const node = document.createElement(tag);
+      Object.entries(props).forEach(([k, v]) => {
+        if (k === "className") node.className = v;
+        else if (k === "text") node.textContent = v;
+        else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+        else node.setAttribute(k, v);
+      });
+      children.forEach(c => node.appendChild(typeof c === "string" ? document.createTextNode(c) : c));
+      return node;
+    }
+
+    const $ = id => document.getElementById(id);
+
+    // Un lien du connecteur (http://127.0.0.1:…/api/…) ouvert à l'adresse de cette page (le téléphone passe par l'entrée).
+    function sameOrigin(url) {
+      try { const u = new URL(url, location.href); return new URL(u.pathname + u.search, location.href).href; }
+      catch (e) { return url; }
+    }
+
+    // ---------- Cet appareil ----------
+
+    // La page du PC lui-même (127.0.0.1) ou un appareil appairé passant par l'entrée publique (profil réseau).
+    const IS_LOCAL = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+    // Test sur le PC seul : ?device=<nom> simule un deuxième appareil dans un autre onglet, avec son propre stockage.
+    const DEVICE_PARAM = IS_LOCAL ? (new URLSearchParams(location.search).get("device") || "").replace(/[^\w.-]/g, "").slice(0, 40) : "";
+    const NS = DEVICE_PARAM ? `${DEVICE_PARAM}:` : "";
+
+    // ---------- Stockage persistant (IndexedDB, repli mémoire) ----------
+
+    const store = (() => {
+      let db = null;
+      const mem = new Map();
+      function open() {
+        return new Promise(resolve => {
+          if (!("indexedDB" in window)) return resolve(null);
+          const req = indexedDB.open("focus-v1", 1);
+          req.onupgradeneeded = () => req.result.createObjectStore("kv");
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        });
+      }
+      return {
+        async init() { try { db = await open(); } catch (e) { db = null; } },
+        isPersistent() { return db !== null; },
+        get(key) {
+          key = NS + key;
+          if (!db) return Promise.resolve(mem.get(key));
+          return new Promise(resolve => {
+            const req = db.transaction("kv", "readonly").objectStore("kv").get(key);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(undefined);
+          });
+        },
+        set(key, value) {
+          key = NS + key;
+          mem.set(key, value);
+          if (!db) return Promise.resolve();
+          return new Promise(resolve => {
+            const tx = db.transaction("kv", "readwrite");
+            tx.objectStore("kv").put(value, key);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          });
+        }
+      };
+    })();
+
+    // ---------- État ----------
+
+    const state = {
+      deviceId: "",
+      deviceName: "",
+      paired: IS_LOCAL,
+      isOffline: false,
+      linkUp: true,               // le dernier appel au serveur a abouti
+      offsetMs: 0,                // horloge du serveur − horloge de l'appareil : le bail suit celle du serveur
+      lease: null,                // le dernier ActiveSessionLease connu (celui du serveur, ou local)
+      leaseLocal: false,          // session ouverte ici sans le serveur : à revendiquer au retour du réseau
+      pending: null,              // changement fait hors ligne par le détenteur : à pousser au serveur
+      seenRevision: null,         // la révision vue quand la session locale a été ouverte
+      leaseNote: "",
+      selectedTaskId: null,
+      session: { segmentStartedAtMs: null, cardIndex: 0, cardResults: [] },
+      cardShownAtMs: Date.now(),
+      tasks: [],
+      tasksUpdatedAtMs: 0,
+      sourceNote: "",
+      outbox: [],
+      rejected: [],
+      retryDelayMs: RETRY_MIN_MS,
+      flushing: false,
+      syncedEventIds: [],
+      syncLog: [],
+      points: 0,
+      awardedEventIds: [],
+      rewards: DEFAULT_REWARDS.map(r => ({ ...r })),
+      history: [],
+      breakFor: null              // la pause après une session terminée ici : {session_id, untilMs, round, plantesUrl,
+                                  //   offer, picked, pickEventId, rewardError}
+    };
+
+    let endNotificationTimer = null;
+    let pauseTimer = null;
+    let offerTimer = null;
+    let finalizing = false;
+    const now = () => Date.now() + state.offsetMs;
+
+    function getTask(taskId) {
+      return state.tasks.find(t => t.task_id === taskId) || null;
+    }
+    function isHeldLocally() {
+      return !!state.lease && state.lease.holder_device_id === state.deviceId;
+    }
+    // Une session tenue par un autre appareil et encore vivante (heartbeat de moins de 45 s).
+    function liveElsewhere() {
+      const l = state.lease;
+      return !!l && !isHeldLocally() && l.state !== "completed" && l.expires_at_ms >= now();
+    }
+    function activeTask() {
+      const l = state.lease;
+      if (l && l.state !== "completed" && getTask(l.task_id)) return getTask(l.task_id);
+      return getTask(state.selectedTaskId) || sortedTasks()[0];
+    }
+
+    // ---------- Score de priorité (local, comparable entre sources) ----------
+
+    function daysUntil(iso, t) {
+      if (!iso) return null;
+      return Math.ceil((Date.parse(iso + "T23:59:59") - t) / DAY_MS);
+    }
+
+    function computeScore(task, t = Date.now()) {
+      const sig = task.priority_signals || {};
+      const base = 0.5 * (sig.source_priority || 0);
+      const days = daysUntil(sig.deadline_iso, t);
+      const urgency = days === null ? 0 : (days <= 0 ? 30 : Math.max(0, 30 - days * 2));
+      const due = Math.min(sig.due_count || 0, 40) / 40 * 20;
+      return {
+        total: Math.round(Math.min(100, base + urgency + due)),
+        detail: `source ${Math.round(base)} + échéance ${Math.round(urgency)} + cartes ${Math.round(due)}`
+      };
+    }
+
+    function sortedTasks() {
+      const t = Date.now();
+      return [...state.tasks].sort((a, b) => computeScore(b, t).total - computeScore(a, t).total);
+    }
+
+    // ---------- Connecteur : fetchTasks ----------
+
+    async function callApi(path, init = {}) {
+      if (state.isOffline) throw new Error("hors ligne (mode test)");
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+      try {
+        const res = await fetch(`${API}${path}`, { ...init, signal: ctrl.signal, cache: "no-store", credentials: "same-origin" });
+        let body = null;
+        try { body = await res.json(); } catch (e) { body = null; }
+        if (res.status === 401 && !IS_LOCAL) showPairing("Cet appareil n'est plus appairé : demande un nouveau code au PC.");
+        return { status: res.status, body: body || {} };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function postJson(path, body) {
+      return callApi(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    }
+
+    function codeLabel(body) {
+      if (!body || !body.code) return "";
+      return `0x0${body.code} ${CODE_NAMES[body.code] || ""}`.trim();
+    }
+
+    function applyTasks(tasks, updatedAtMs) {
+      // La tâche de la session en cours reste affichée même si elle a quitté la file du Brain.
+      const leaseTask = state.lease && state.lease.state !== "completed" ? getTask(state.lease.task_id) : null;
+      if (leaseTask && !tasks.some(t => t.task_id === leaseTask.task_id)) tasks = tasks.concat([leaseTask]);
+      state.tasks = tasks;
+      state.tasksUpdatedAtMs = updatedAtMs;
+      return store.set("tasks", { tasks, updated_at_ms: updatedAtMs });
+    }
+
+    async function fetchTasks() {
+      if (state.isOffline || !state.paired) return;
+      try {
+        const { status, body } = await callApi(`/tasks?since_ms=${state.tasksUpdatedAtMs}`);
+        if (status === 200 && body.ok) {
+          if (!body.unchanged) await applyTasks(body.tasks, body.updated_at_ms);
+          const when = new Date(body.updated_at_ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+          const warnings = body.warnings || (body.warning ? [body.warning] : []);
+          state.sourceNote = warnings.length
+            ? `Tâches du ${when} (avertissement : ${warnings.map(w => `${codeLabel(w)} — ${w.message}`).join(" ; ")})`
+            : `Tâches du ${when} (Brain et Academy).`;
+        } else {
+          state.sourceNote = `Connecteur : ${codeLabel(body) || `HTTP ${status}`} — ${body.message || "réponse inattendue"}. Tâches en cache local.`;
+        }
+      } catch (e) {
+        state.sourceNote = `Connecteur injoignable (0x03 SOURCE_UNREACHABLE) : tâches en cache local.`;
+      }
+      renderAll();
+    }
+
+    // ---------- Bail de session : ActiveSessionSync (le serveur décide) ----------
+    // Le serveur garde le bail : une révision qui ne recule jamais, un heartbeat toutes les 15 s, 45 s sans heartbeat
+    // et le bail est libre. Il ne compte qu'une fois chaque instant, pour l'appareil qui tenait le bail (RISK-03).
+
+    function persistLease() {
+      store.set("lease", { lease: state.lease, local: state.leaseLocal, pending: state.pending, seen: state.seenRevision });
+      store.set("session", state.session);
+    }
+
+    async function leaseCall(path, body) {
+      try {
+        const res = body === undefined ? await callApi(path) : await postJson(path, body);
+        if (typeof res.body.now_ms === "number") state.offsetMs = res.body.now_ms - Date.now();
+        state.linkUp = true;
+        return res;
+      } catch (e) {
+        state.linkUp = false;
+        throw e;
+      }
+    }
+
+    // Le bail du serveur devient celui de la page. Si cet appareil tenait la session et qu'un autre l'a reprise,
+    // son segment en cours s'arrête ici (le serveur ne compte de toute façon que le temps où il tenait le bail).
+    function adopt(srv) {
+      const l = state.lease;
+      const wasMine = !!l && isHeldLocally() && l.state !== "completed" && !state.leaseLocal;
+      const stillMine = !!srv && !!l && srv.session_id === l.session_id && srv.holder_device_id === state.deviceId;
+      if (wasMine && !stillMine) {
+        if (state.session.segmentStartedAtMs) emitSegment("paused");
+        state.pending = null;
+        clearTimeout(endNotificationTimer);
+        state.leaseNote = srv ? `Session reprise par « ${srv.holder_device_id} » (rev #${srv.revision}).` : "";
+      }
+      if (stillMine && state.pending) {
+        l.revision = srv.revision;               // le changement local part ensuite, sur cette révision
+        l.expires_at_ms = srv.expires_at_ms;
+      } else {
+        state.lease = srv || null;
+      }
+      persistLease();
+      scheduleEndNotification();
+      renderAll();
+    }
+
+    let syncing = false;
+    // Ce qui attend le réseau : une session ouverte hors ligne (revendiquée), puis un changement du détenteur.
+    async function syncLease() {
+      if (syncing || state.isOffline || !state.paired) return;
+      syncing = true;
+      try {
+        if (state.leaseLocal) {
+          const l = state.lease;
+          if (l.state === "completed") {           // terminée hors ligne : ses segments suffisent, le bail reste au serveur
+            state.leaseLocal = false;
+            const { status, body } = await leaseCall("/lease");
+            if (status === 200) adopt(body.lease);
+            return;
+          }
+          const { status, body } = await leaseCall("/lease/claim", {
+            device_id: state.deviceId, session_id: l.session_id, task_id: l.task_id, state: l.state,
+            ends_at_ms: l.ends_at_ms, remaining_sec_when_paused: l.remaining_sec_when_paused, revision: state.seenRevision
+          });
+          if (status === 200 || status === 409) {
+            state.leaseLocal = false;
+            if (status === 409) state.leaseNote = `Session refusée : ${body.message || body.conflict}.`;
+            adopt(body.lease);
+          } else if (status === 422) {
+            state.leaseLocal = false;
+            const again = await leaseCall("/lease");
+            adopt(again.body.lease);
+          }
+        } else if (state.pending && state.lease) {
+          for (let attempt = 0; attempt < 2 && state.pending; attempt++) {
+            const l = state.lease;
+            const { status, body } = await leaseCall("/lease/update", {
+              device_id: state.deviceId, session_id: l.session_id, revision: l.revision, ...state.pending
+            });
+            if (status === 200) {
+              state.pending = null;
+              adopt(body.lease);
+            } else if (status === 409) {
+              const srv = body.lease;
+              const mine = srv && srv.session_id === l.session_id && srv.holder_device_id === state.deviceId && srv.state !== "completed";
+              if (mine && body.conflict === "stale") { l.revision = srv.revision; continue; }
+              state.pending = null;
+              adopt(srv);
+            } else {
+              break;
+            }
+          }
+        }
+      } catch (e) {
+        // hors ligne : la session continue ici, elle se synchronisera au retour du réseau
+      } finally {
+        syncing = false;
+        renderAll();
+      }
+    }
+
+    async function refreshLease() {
+      if (state.isOffline || !state.paired) return;
+      try {
+        const { status, body } = await leaseCall("/lease");
+        if (status !== 200) return;
+        if (state.leaseLocal || state.pending) syncLease();
+        else adopt(body.lease);
+      } catch (e) { renderAll(); }
+    }
+
+    async function heartbeat() {
+      if (state.leaseLocal || state.pending) return syncLease();
+      const l = state.lease;
+      if (!l || !isHeldLocally() || l.state === "completed") {
+        if (!eventsUp) refreshLease();
+        return;
+      }
+      try {
+        const { status, body } = await leaseCall("/lease/heartbeat", {
+          device_id: state.deviceId, session_id: l.session_id, revision: l.revision
+        });
+        if (status === 200) { l.expires_at_ms = body.lease.expires_at_ms; persistLease(); }
+        else if (status === 409) adopt(body.lease);
+      } catch (e) { /* hors ligne : le minuteur continue ici */ }
+      renderAll();
+    }
+
+    // Les changements du bail arrivent du serveur dès qu'ils ont lieu (Server-Sent Events).
+    let events = null;
+    let eventsUp = false;
+    function openEvents() {
+      if (!("EventSource" in window) || state.isOffline || !state.paired) return;
+      if (events) events.close();
+      events = new EventSource(`${API}/lease/events`);
+      events.addEventListener("lease", e => {
+        let msg;
+        try { msg = JSON.parse(e.data); } catch (err) { return; }
+        state.offsetMs = msg.now_ms - Date.now();
+        state.linkUp = eventsUp = true;
+        if (state.leaseLocal || state.pending) { syncLease(); return; }
+        adopt(msg.lease);
+      });
+      events.onopen = () => { eventsUp = state.linkUp = true; flushOutbox(); };
+      events.onerror = () => { eventsUp = false; renderAll(); };
+    }
+    function closeEvents() {
+      if (events) events.close();
+      events = null;
+      eventsUp = false;
+    }
+
+    // ---------- Session ----------
+
+    function remainingSec() {
+      const l = state.lease;
+      if (!l) { const t = activeTask(); return t ? t.estimated_min * 60 : 0; }
+      if (l.state === "running") return Math.max(0, Math.ceil((l.ends_at_ms - now()) / 1000));
+      return l.remaining_sec_when_paused || 0;
+    }
+
+    // Une nouvelle session sur cet appareil : locale d'abord, revendiquée auprès du serveur aussitôt que possible.
+    function newSession(task, running) {
+      if (!task) return;
+      const t = now();
+      const rem = task.estimated_min * 60;
+      state.seenRevision = state.lease ? state.lease.revision : null;
+      state.lease = {
+        schema_version: SCHEMA_VERSION,
+        session_id: uuidv7(),
+        task_id: task.task_id,
+        holder_device_id: state.deviceId,
+        state: running ? "running" : "paused",
+        ends_at_ms: running ? t + rem * 1000 : null,
+        remaining_sec_when_paused: running ? null : rem,
+        expires_at_ms: t + LEASE_TTL_MS,
+        revision: state.seenRevision || 0
+      };
+      state.leaseLocal = true;
+      state.pending = null;
+      state.leaseNote = "";
+      state.session = { segmentStartedAtMs: running ? t : null, cardIndex: 0, cardResults: [] };
+      state.cardShownAtMs = Date.now();
+      persistLease();
+      scheduleEndNotification();
+      renderAll();
+      syncLease();
+    }
+
+    function changeState(changes) {
+      Object.assign(state.lease, changes, { expires_at_ms: now() + LEASE_TTL_MS });
+      if (!state.leaseLocal) {
+        const l = state.lease;
+        state.pending = { state: l.state, ends_at_ms: l.ends_at_ms, remaining_sec_when_paused: l.remaining_sec_when_paused };
+      }
+      persistLease();
+      syncLease();
+    }
+
+    function selectTask(taskId) {
+      const l = state.lease;
+      state.selectedTaskId = taskId;
+      if (l && isHeldLocally() && l.state !== "completed" && l.task_id !== taskId) {
+        if (l.state === "running") pauseSession();
+        newSession(getTask(taskId), false);
+        return;
+      }
+      renderAll();
+    }
+
+    function startSession() {
+      if (liveElsewhere() || !state.paired) return;
+      if (state.lease && isHeldLocally() && state.lease.state === "running") return;
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
+      const l = state.lease;
+      if (l && isHeldLocally() && l.state === "paused") {
+        const t = now();
+        const rem = remainingSec();
+        state.session.segmentStartedAtMs = t;
+        changeState({ state: "running", ends_at_ms: t + rem * 1000, remaining_sec_when_paused: null });
+        scheduleEndNotification();
+        renderAll();
+        return;
+      }
+      newSession(activeTask(), true);   // aucune session vivante ailleurs : une nouvelle, ici
+    }
+
+    function pauseSession() {
+      if (!state.lease || state.lease.state !== "running" || !isHeldLocally()) return;
+      const rem = remainingSec();
+      changeState({ state: "paused", ends_at_ms: null, remaining_sec_when_paused: rem });
+      clearTimeout(endNotificationTimer);
+      emitSegment("paused");
+      renderAll();
+    }
+
+    async function finalizeSession(outcome) {
+      if (finalizing || !state.lease || state.lease.state === "completed" || !isHeldLocally()) return;
+      finalizing = true;
+      const rem = remainingSec();
+      changeState({ state: "completed", ends_at_ms: null, remaining_sec_when_paused: rem });
+      clearTimeout(endNotificationTimer);
+      const event = await emitSegment(outcome);
+      const task = getTask(state.lease.task_id);
+      if (outcome === "completed" && task) {
+        notify("Session terminée", `${task.title}${event ? ` (${event.actual_min} min)` : ""}`);
+      }
+      if (outcome === "completed") startBreak(state.lease.session_id);
+      finalizing = false;
+      renderAll();
+    }
+
+    // ---------- La pause : la tournée de Plantes ----------
+
+    // Après une session terminée, le connecteur l'annonce sur le bus du hub (hub/focus/session_fin) ; Plantes répond,
+    // s'il a des plantes à vérifier, par sa tournée pour cette session (hub/plantes/pause), que le connecteur garde.
+    function startBreak(sessionId) {
+      state.breakFor = {
+        session_id: sessionId, untilMs: Date.now() + PAUSE_POLL_FOR_MS, round: null, plantesUrl: "",
+        offer: [], picked: null, pickEventId: null, rewardError: ""
+      };
+      pollPause();
+      pollOffer();
+    }
+
+    async function pollPause() {
+      clearTimeout(pauseTimer);
+      const b = state.breakFor;
+      if (!b || b.round || Date.now() > b.untilMs) return;
+      try {
+        const { status, body } = await callApi(`/plantes/pause?session_id=${encodeURIComponent(b.session_id)}`);
+        if (state.breakFor !== b) return;
+        if (status === 200) {
+          b.plantesUrl = /^https?:\/\//.test(body.plantes_url || "") ? body.plantes_url : "";
+          if (body.round) {
+            b.round = body.round;
+            renderBreak();
+            return;
+          }
+          if (!body.reading) return;   // le bus du hub est éteint : rien ne viendra
+        }
+      } catch (e) {
+        // hors ligne : on redemande au prochain tour
+      }
+      pauseTimer = setTimeout(pollPause, PAUSE_POLL_MS);
+    }
+
+    function renderBreak() {
+      const b = state.breakFor;
+      const l = state.lease;
+      const on = !!b && !!l && l.session_id === b.session_id && l.state === "completed";
+      $("breakPanel").classList.toggle("hidden", !on);
+      renderReward(b, on);
+      const r = on ? b.round : null;
+      $("breakRound").classList.toggle("hidden", !r || !r.aVerifier);
+      if (!r || !r.aVerifier) return;
+      $("breakRoundText").textContent = `Tournée : ${r.aVerifier} plante${r.aVerifier > 1 ? "s" : ""} (~${r.minutes} min)`;
+      const names = r.plantes.map(p => p.nom);
+      $("breakRoundPlants").textContent = names.length > 6
+        ? `${names.slice(0, 6).join(", ")} et ${names.length - 6} autre${names.length - 6 > 1 ? "s" : ""}`
+        : names.join(", ");
+      const link = $("breakRoundLink");
+      link.classList.toggle("hidden", !b.plantesUrl);
+      if (b.plantesUrl) link.href = b.plantesUrl;
+    }
+
+    // ---------- La récompense : le pool d'Envies ----------
+
+    // Envies publie son pool (hub/envies/etat/recompenses, retenu) ; le connecteur en offre trois après une session
+    // terminée, toujours les mêmes pour cette session. Rien sans le bus ni avec un pool vide.
+    async function pollOffer() {
+      clearTimeout(offerTimer);
+      const b = state.breakFor;
+      if (!b || b.offer.length || b.picked || Date.now() > b.untilMs) return;
+      try {
+        const { status, body } = await callApi(`/rewards/offer?session_id=${encodeURIComponent(b.session_id)}`);
+        if (state.breakFor !== b) return;
+        if (status === 200) {
+          b.offer = Array.isArray(body.offer) ? body.offer : [];
+          b.picked = body.picked || null;
+          if (b.offer.length || b.picked) {
+            renderBreak();
+            return;
+          }
+          if (!body.reading) return;   // le bus du hub est éteint : rien ne sera offert
+        }
+      } catch (e) {
+        // hors ligne : on redemande au prochain tour
+      }
+      offerTimer = setTimeout(pollOffer, PAUSE_POLL_MS);
+    }
+
+    function rewardLabel(e) {
+      return `${e.liste}${Number.isInteger(e.duree) ? ` · ~${e.duree} min` : ""}`;
+    }
+
+    async function pickReward(entryId) {
+      const b = state.breakFor;
+      if (!b || b.picked) return;
+      b.pickEventId = b.pickEventId || uuidv7();   // le même id si on réessaie : Envies ne compte le choix qu'une fois
+      b.rewardError = "";
+      try {
+        const { status, body } = await postJson("/rewards/pick", {
+          session_id: b.session_id, entry_id: entryId, event_id: b.pickEventId, device_id: state.deviceId
+        });
+        if (state.breakFor !== b) return;
+        if (status === 200 || (status === 409 && body.picked)) b.picked = body.picked || entryId;
+        else b.rewardError = `Choix non envoyé : ${body.message || status}`;
+      } catch (e) {
+        b.rewardError = "Choix non envoyé (hors ligne) : réessaie.";
+      }
+      renderBreak();
+    }
+
+    function renderReward(b, on) {
+      const offer = on ? b.offer : [];
+      $("breakReward").classList.toggle("hidden", !on || (!offer.length && !b.picked));
+      if (!on) return;
+      const chosen = b.picked ? offer.find(e => e.entryId === b.picked) : null;
+      $("breakRewardTitle").classList.toggle("hidden", !!b.picked);
+      $("breakRewardPicked").classList.toggle("hidden", !b.picked);
+      $("breakRewardPicked").textContent = b.picked ? `Choisi : ${chosen ? chosen.titre : b.picked} — bonne pause !` : "";
+      const box = $("breakRewardOffer");
+      box.classList.toggle("hidden", !!b.picked);
+      box.replaceChildren(...(b.picked ? [] : offer.map(e => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.entryId = e.entryId;
+        btn.textContent = e.titre;
+        const meta = document.createElement("small");
+        meta.textContent = rewardLabel(e);
+        btn.appendChild(meta);
+        btn.addEventListener("click", () => pickReward(e.entryId));
+        return btn;
+      })));
+      $("breakRewardError").textContent = b.rewardError || "";
+    }
+
+    // « Reprendre ici » : la session telle que cet appareil l'a vue, à sa révision.
+    async function takeOver() {
+      const l = state.lease;
+      if (!l || isHeldLocally() || l.state === "completed") return;
+      try {
+        const { status, body } = await leaseCall("/lease/claim", {
+          device_id: state.deviceId, session_id: l.session_id, task_id: l.task_id, revision: l.revision
+        });
+        if (status === 200) {
+          state.leaseLocal = false;
+          state.pending = null;
+          state.lease = body.lease;
+          state.leaseNote = "";
+          state.session = { segmentStartedAtMs: body.lease.state === "running" ? now() : null, cardIndex: 0, cardResults: [] };
+          state.cardShownAtMs = Date.now();
+          persistLease();
+          scheduleEndNotification();
+        } else {
+          state.leaseNote = `Reprise refusée : ${body.message || `HTTP ${status}`}.`;
+          if (body.lease !== undefined) adopt(body.lease);
+        }
+      } catch (e) {
+        state.leaseNote = "Serveur injoignable : la reprise demande le réseau.";
+      }
+      renderAll();
+    }
+
+    async function emitSegment(outcome) {
+      const t = now();
+      const start = state.session.segmentStartedAtMs;
+      const ms = start ? t - start : 0;
+      state.session.segmentStartedAtMs = null;
+      if (outcome === "paused" && ms < 1000 && state.session.cardResults.length === 0) {
+        persistLease();
+        return null;
+      }
+      const event = {
+        schema_version: SCHEMA_VERSION,
+        event_id: uuidv7(),
+        session_id: state.lease.session_id,
+        task_id: state.lease.task_id,
+        device_id: state.deviceId,
+        started_at_ms: start || t,
+        ended_at_ms: t,
+        actual_min: Math.round(ms / 60000),
+        outcome,
+        post_energy: Number($("energySelect").value),
+        card_results: state.session.cardResults.splice(0)
+      };
+      state.outbox.push(event);
+      awardPoints(event);
+      await Promise.all([
+        store.set("outbox", state.outbox),
+        store.set("session", state.session),
+        store.set("points", { points: state.points, awarded: state.awardedEventIds, history: state.history })
+      ]);
+      if (!state.isOffline) flushOutbox();
+      renderOutbox();
+      return event;
+    }
+
+    // ---------- Appairage ----------
+
+    function showPairing(message) {
+      state.paired = false;
+      closeEvents();
+      $("pairCard").classList.remove("hidden");
+      $("pairForm").classList.remove("hidden");
+      $("pairTitle").textContent = "Appairer cet appareil";
+      $("pairHelp").textContent = message || "Sur le PC, ouvre Focus et clique « Appairer un téléphone » (ou lance focus-connector pair), puis tape le code ici. Une fois appairé, cet appareil le reste.";
+    }
+
+    async function pairThisDevice(code, name) {
+      $("pairError").textContent = "";
+      try {
+        const { status, body } = await postJson("/pair", { code, name });
+        if (status === 200 && body.ok) { location.reload(); return; }
+        $("pairError").textContent = body.message || `Refusé (HTTP ${status}).`;
+      } catch (e) {
+        $("pairError").textContent = "Serveur injoignable : réessaie quand le réseau revient.";
+      }
+    }
+
+    async function makePairingCode() {
+      $("pairCard").classList.remove("hidden");
+      $("pairForm").classList.add("hidden");
+      $("pairTitle").textContent = "Appairer un téléphone";
+      try {
+        const { status, body } = await postJson("/pair/new", {});
+        if (status !== 200) throw new Error(body.message || `HTTP ${status}`);
+        const until = new Date(body.expires_at_ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        $("pairHelp").textContent = body.origin
+          ? `Code ${body.code} (jusqu'à ${until}, une seule fois). Sur le téléphone, ouvre ${body.origin} et tape ce code.`
+          : `Code ${body.code} (jusqu'à ${until}). Le profil réseau n'est pas installé : .\\install.ps1 -Profile network -Origin https://focus.<entrée> sur ce PC d'abord.`;
+      } catch (e) {
+        $("pairHelp").textContent = `Pas de code : ${e.message}.`;
+      }
+    }
+
+    // ---------- Points & récompenses ----------
+
+    function pointsFor(event) {
+      const task = getTask(event.task_id);
+      const aversion = task ? task.aversion_score : 1;
+      const minutes = event.outcome === "aborted" ? Math.floor(event.actual_min / 2) : event.actual_min;
+      let pts = Math.round(minutes * (1 + (aversion - 1) * 0.25)) + event.card_results.length;
+      if (event.outcome === "completed") pts += 5;
+      return pts;
+    }
+
+    function awardPoints(event) {
+      if (state.awardedEventIds.includes(event.event_id)) return;
+      const pts = pointsFor(event);
+      state.awardedEventIds.push(event.event_id);
+      if (pts <= 0) return;
+      state.points += pts;
+      const task = getTask(event.task_id);
+      addHistory(`+${pts} pts · ${task ? task.title : event.task_id} (${event.outcome}, ${event.actual_min} min)`);
+    }
+
+    function addHistory(line) {
+      const stamp = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      state.history.unshift(`${stamp} · ${line}`);
+      state.history = state.history.slice(0, 30);
+    }
+
+    function savePoints() {
+      return store.set("points", { points: state.points, awarded: state.awardedEventIds, history: state.history });
+    }
+
+    function redeem(rewardId) {
+      const reward = state.rewards.find(r => r.id === rewardId);
+      if (!reward || state.points < reward.cost) return;
+      state.points -= reward.cost;
+      addHistory(`−${reward.cost} pts · ${reward.label}`);
+      savePoints();
+      renderRewards();
+    }
+
+    function removeReward(rewardId) {
+      state.rewards = state.rewards.filter(r => r.id !== rewardId);
+      store.set("rewards", state.rewards);
+      renderRewards();
+    }
+
+    // ---------- File d'envoi ----------
+
+    // Envoie la file dans l'ordre, un événement à la fois, vers applyOutcome. Un événement ne quitte la file
+    // qu'une fois accusé par le connecteur (enregistré, ou 0x04 déjà enregistré) ; une panne réseau ou un
+    // refus passager (0x02, 0x03, 5xx) arrête l'envoi et le relance après 1 s, 2 s, 4 s… jusqu'à 60 s.
+    // Un événement refusé pour son contenu (0x01) ne passera jamais : il sort de la file vers « rejetés ».
+    let retryTimer = null;
+
+    function scheduleRetry(reason) {
+      clearTimeout(retryTimer);
+      const delay = state.retryDelayMs;
+      state.retryDelayMs = Math.min(RETRY_MAX_MS, state.retryDelayMs * 2);
+      state.syncLog.unshift(`[RETRY ${Math.round(delay / 1000)} s] ${reason}`);
+      retryTimer = setTimeout(flushOutbox, delay);
+    }
+
+    function logSent(evt, label) {
+      const task = getTask(evt.task_id);
+      state.syncLog.unshift(
+        `[${label}] ${evt.event_id.slice(0, 13)}… | session=${evt.session_id.slice(0, 8)}… | ${task ? task.source : "?"} | ${evt.outcome} | ${evt.actual_min} min | ${evt.card_results.length} carte(s)`
+      );
+    }
+
+    async function flushOutbox() {
+      if (state.isOffline || state.flushing) return;
+      state.flushing = true;
+      clearTimeout(retryTimer);
+      let delivered = false;
+      try {
+        while (state.outbox.length && !state.isOffline) {
+          const evt = state.outbox[0];
+          let res;
+          try {
+            res = await callApi("/outcomes", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(evt)
+            });
+          } catch (e) {
+            scheduleRetry("connecteur injoignable (0x03 SOURCE_UNREACHABLE)");
+            break;
+          }
+          const { status, body } = res;
+          if (status === 200 && body.ok) {
+            state.outbox.shift();
+            if (!state.syncedEventIds.includes(evt.event_id)) state.syncedEventIds.push(evt.event_id);
+            logSent(evt, body.code === 4 ? "DÉJÀ REÇU 0x04" : body.code === 5 ? "ENVOYÉ, SANS LIEN 0x05" : "ENVOYÉ");
+            state.retryDelayMs = RETRY_MIN_MS;
+            delivered = true;
+          } else if (body.code === 1 || status === 422 || status === 413) {
+            state.outbox.shift();
+            state.rejected.push(evt);
+            logSent(evt, `REJETÉ ${codeLabel(body)}`);
+          } else {
+            scheduleRetry(`${codeLabel(body) || `HTTP ${status}`} — ${body.message || "réponse inattendue"}`);
+            break;
+          }
+          await Promise.all([store.set("outbox", state.outbox), store.set("rejected", state.rejected)]);
+        }
+      } finally {
+        state.flushing = false;
+        state.syncLog = state.syncLog.slice(0, 50);
+        state.syncedEventIds = state.syncedEventIds.slice(-500);
+        store.set("synced", state.syncedEventIds);
+        renderOutbox();
+      }
+      if (delivered) fetchTasks();
+    }
+
+    // ---------- Notifications ----------
+
+    function notify(title, body) {
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.ready.then(reg => reg.showNotification(title, { body })).catch(() => {
+          try { new Notification(title, { body }); } catch (e) {}
+        });
+      } else {
+        try { new Notification(title, { body }); } catch (e) {}
+      }
+    }
+
+    function scheduleEndNotification() {
+      clearTimeout(endNotificationTimer);
+      if (!state.lease || state.lease.state !== "running" || !isHeldLocally()) return;
+      // Fonctionne tant que la page vit. En arrière-plan sur mobile, il faudra un relais push (RISK-04).
+      endNotificationTimer = setTimeout(() => finalizeSession("completed"), Math.max(0, state.lease.ends_at_ms - now()));
+    }
+
+    // ---------- Affichage ----------
+
+    function renderTasks() {
+      const container = $("taskList");
+      container.textContent = "";
+      const t = Date.now();
+      const tasks = sortedTasks();
+      const current = activeTask();
+      $("taskCountBadge").textContent = String(tasks.length);
+      tasks.forEach(task => {
+        const score = computeScore(task, t);
+        const active = !!current && current.task_id === task.task_id;
+        const deadline = task.priority_signals.deadline_iso;
+        const days = daysUntil(deadline, t);
+        const meta = el("div", { className: "task-meta" }, [
+          el("span", { className: `pill source-${task.source}`, text: task.source.toUpperCase() }),
+          el("span", { className: "pill", text: `${task.estimated_min} min` }),
+          el("span", { className: "pill", title: score.detail, text: `Score ${score.total}` }),
+          el("span", { className: "pill", text: `Énergie ${task.energy_cost}/5 · Aversion ${task.aversion_score}/5` })
+        ]);
+        if (deadline) meta.appendChild(el("span", { className: "pill", text: days <= 0 ? "Échéance dépassée" : `J-${days}` }));
+        const item = el("div", { className: "task-item" + (active ? " active" : ""), onclick: () => selectTask(task.task_id) }, [
+          el("div", { style: "font-weight: 600; font-size: 0.92rem;", text: task.title }),
+          meta
+        ]);
+        container.appendChild(item);
+      });
+    }
+
+    function renderTimer() {
+      const l = state.lease;
+      $("timerDisplay").textContent = formatSeconds(remainingSec());
+      $("timerStateLabel").textContent = !l ? "PRÊT"
+        : l.state === "running" ? `EN COURS (${l.holder_device_id})`
+        : l.state === "completed" ? "TERMINÉE"
+        : `EN PAUSE (${l.holder_device_id})`;
+      $("leaseRevisionBadge").textContent = state.leaseLocal ? "Bail local (à synchroniser)" : `Bail rev #${l ? l.revision : 0}`;
+    }
+
+    function renderAcademy() {
+      const task = activeTask();
+      const panel = $("academyPanel");
+      if (!task || task.source !== "academy" || !task.academy_deck) {
+        panel.classList.add("hidden");
+        return;
+      }
+      panel.classList.remove("hidden");
+      const cards = task.academy_deck.cards;
+      const current = cards[state.session.cardIndex];
+      const held = isHeldLocally();
+      if (!current) {
+        $("cardProgressBadge").textContent = `Terminé (${cards.length}/${cards.length})`;
+        $("cardPrompt").textContent = "Toutes les cartes dues de cette session ont été révisées.";
+        $("cardHint").textContent = "Les résultats partiront vers l'Academy à la fin ou à la pause de la session.";
+        $("cardAnswerBox").classList.add("hidden");
+        $("revealAnswerBtn").classList.add("hidden");
+        return;
+      }
+      $("cardProgressBadge").textContent = `Carte ${state.session.cardIndex + 1} / ${cards.length}`;
+      $("cardPrompt").textContent = current.prompt;
+      $("cardHint").textContent = current.hint ? `Indice : ${current.hint}` : "";
+      $("cardAnswer").textContent = current.answer;
+      $("cardAnswerBox").classList.add("hidden");
+      $("revealAnswerBtn").classList.remove("hidden");
+      $("revealAnswerBtn").disabled = !held;
+      document.querySelectorAll("[data-rating]").forEach(b => { b.disabled = !held; });
+    }
+
+    function renderOutbox() {
+      $("outboxPendingCount").textContent = String(state.outbox.length);
+      $("flushOutboxBtn").disabled = state.isOffline || state.outbox.length === 0;
+      const pendingLines = state.outbox.map(evt =>
+        `[EN ATTENTE] ${evt.event_id.slice(0, 13)}… | ${evt.outcome} | ${evt.actual_min} min | ${evt.card_results.length} carte(s)`
+      );
+      const rejectedLines = state.rejected.map(evt =>
+        `[REJETÉ, GARDÉ ICI] ${evt.event_id.slice(0, 13)}… | ${evt.outcome} | ${evt.actual_min} min`
+      );
+      const lines = pendingLines.concat(rejectedLines, state.syncLog);
+      $("outboxLog").textContent = lines.length ? lines.join("\n") : "Aucun événement émis pour le moment.";
+    }
+
+    function renderRewards() {
+      $("pointsTotal").textContent = String(state.points);
+      const list = $("rewardList");
+      list.textContent = "";
+      if (!state.rewards.length) {
+        list.appendChild(el("p", { className: "muted-note", text: "Aucune récompense. Ajoute la tienne ci-dessous." }));
+      }
+      state.rewards.forEach(r => {
+        const redeemBtn = el("button", { type: "button", className: "success", onclick: () => redeem(r.id), text: "Échanger" });
+        redeemBtn.disabled = state.points < r.cost;
+        list.appendChild(el("div", { className: "reward-row" }, [
+          el("span", { text: `${r.label} · ${r.cost} pts` }),
+          el("span", { className: "actions" }, [
+            redeemBtn,
+            el("button", { type: "button", "aria-label": `Supprimer ${r.label}`, onclick: () => removeReward(r.id), text: "×" })
+          ])
+        ]));
+      });
+      $("pointsHistory").textContent = state.history.join("\n");
+      $("pointsHistory").style.whiteSpace = "pre-line";
+    }
+
+    function renderAll() {
+      const task = activeTask();
+      renderTasks();
+      $("activeTaskTitle").textContent = task ? task.title : "Sélectionnez une tâche";
+      const backlink = $("backlinkDisplay");
+      backlink.textContent = "";
+      if (task) {
+        backlink.appendChild(document.createTextNode(`Lien retour : ${task.backlink_uri} · `));
+        backlink.appendChild(el("a", { href: sameOrigin(task.fallback_url), target: "_blank", rel: "noopener", text: "ouvrir" }));
+        const how = task.brain_entry && task.brain_entry.entries.length ? task.brain_entry.entries[0].how : "";
+        $("activeTaskDetails").textContent = (task.project_context
+          ? `Projet Brain : ${task.project_context.project_slug} · Échéance : ${task.project_context.deadline_iso || "aucune"}`
+          : `Source : ${task.external_ref}`) + (how ? ` · Pour la clore : ${how}` : "");
+      } else {
+        $("activeTaskDetails").textContent = "";
+      }
+      $("sourceNote").textContent = state.sourceNote;
+
+      const held = isHeldLocally();
+      const l = state.lease;
+      $("deviceLabel").textContent = `Appareil : ${state.deviceName || "…"}${state.deviceId ? ` (${state.deviceId})` : ""}`;
+      const banner = $("leaseBanner");
+      if (l && !held && l.state !== "completed") {
+        banner.classList.add("visible");
+        $("leaseBannerText").textContent = liveElsewhere()
+          ? `Session détenue par « ${l.holder_device_id} » (rev #${l.revision}). Lecture seule ici.`
+          : `« ${l.holder_device_id} » ne répond plus depuis 45 s (rev #${l.revision}) : tu peux reprendre la session ici.`;
+      } else {
+        banner.classList.remove("visible");
+      }
+      const link = state.isOffline || !state.linkUp
+        ? "Serveur injoignable : la session continue sur cet appareil et se synchronisera au retour du réseau."
+        : "";
+      $("leaseNote").textContent = [state.leaseNote, link].filter(Boolean).join(" ");
+
+      const mine = held && l.state !== "completed";
+      const running = mine && l.state === "running";
+      $("startPauseBtn").textContent = running ? "Pause" : "Démarrer";
+      $("startPauseBtn").disabled = !state.paired || liveElsewhere() || (!mine && !activeTask());
+      $("fastForwardBtn").disabled = !running;
+      $("completeSessionBtn").disabled = !mine;
+      $("abortSessionBtn").disabled = !mine;
+      $("newSessionBtn").classList.add("hidden");
+
+      renderTimer();
+      renderBreak();
+      renderAcademy();
+      renderOutbox();
+      renderRewards();
+    }
+
+    // ---------- Événements UI ----------
+
+    $("startPauseBtn").addEventListener("click", () => {
+      if (state.lease && state.lease.state === "running" && isHeldLocally()) pauseSession();
+      else startSession();
+    });
+
+    $("fastForwardBtn").addEventListener("click", () => {
+      if (!state.lease || state.lease.state !== "running" || !isHeldLocally()) return;
+      // Test : on décale le début du segment et la fin prévue d'une minute, comme si elle s'était écoulée.
+      state.session.segmentStartedAtMs -= 60000;
+      changeState({ ends_at_ms: state.lease.ends_at_ms - 60000 });
+      scheduleEndNotification();
+      renderTimer();
+    });
+
+    $("completeSessionBtn").addEventListener("click", () => finalizeSession("completed"));
+    $("abortSessionBtn").addEventListener("click", () => finalizeSession("aborted"));
+    $("newSessionBtn").addEventListener("click", () => startSession());
+
+    $("revealAnswerBtn").addEventListener("click", () => {
+      $("cardAnswerBox").classList.remove("hidden");
+      $("revealAnswerBtn").classList.add("hidden");
+    });
+
+    document.querySelectorAll("[data-rating]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const task = activeTask();
+        if (!task || !task.academy_deck || !isHeldLocally()) return;
+        const card = task.academy_deck.cards[state.session.cardIndex];
+        if (!card) return;
+        state.session.cardResults.push({
+          card_id: card.card_id,
+          rating: Number(btn.dataset.rating),
+          response_ms: Date.now() - state.cardShownAtMs
+        });
+        state.session.cardIndex += 1;
+        state.cardShownAtMs = Date.now();
+        store.set("session", state.session);
+        renderAcademy();
+      });
+    });
+
+    $("takeoverBtn").addEventListener("click", takeOver);
+    $("pairBtn").addEventListener("click", makePairingCode);
+    $("pairForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const code = $("pairCode").value.trim();
+      if (!code) { $("pairError").textContent = "Tape le code affiché sur le PC."; return; }
+      pairThisDevice(code, $("pairName").value.trim() || (/Android|iPhone|iPad/i.test(navigator.userAgent) ? "Téléphone" : "Appareil"));
+    });
+
+    // Mode test : couper le réseau de cet appareil (comme le mode avion) sans quitter la page.
+    $("toggleOfflineBtn").addEventListener("click", e => {
+      state.isOffline = !state.isOffline;
+      e.target.textContent = state.isOffline ? "Mode : Hors ligne (file locale)" : "Mode : En ligne";
+      if (state.isOffline) { closeEvents(); state.linkUp = false; }
+      else { openEvents(); syncLease(); flushOutbox(); fetchTasks(); }
+      renderAll();
+    });
+
+    $("flushOutboxBtn").addEventListener("click", flushOutbox);
+
+    $("rewardForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const label = $("rewardLabel").value.trim();
+      const cost = Number($("rewardCost").value);
+      if (!label) { $("rewardError").textContent = "Donne un nom à la récompense."; return; }
+      if (!Number.isInteger(cost) || cost < 1) { $("rewardError").textContent = "Le coût doit être un nombre entier de points (1 ou plus)."; return; }
+      state.rewards.push({ id: uuidv7(), label, cost });
+      store.set("rewards", state.rewards);
+      $("rewardLabel").value = "";
+      $("rewardCost").value = "";
+      renderRewards();
+    });
+    ["rewardLabel", "rewardCost"].forEach(id => $(id).addEventListener("input", () => { $("rewardError").textContent = ""; }));
+
+    window.addEventListener("online", () => {
+      if (state.isOffline) return;
+      openEvents(); syncLease(); flushOutbox(); fetchTasks();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      if (!eventsUp && !state.isOffline) openEvents();
+      refreshLease();
+      renderAll();
+    });
+
+    // ---------- Démarrage ----------
+
+    function randomId(prefix) {
+      const b = new Uint8Array(3);
+      crypto.getRandomValues(b);
+      return prefix + Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function whoAmI(stored) {
+      let me = null;
+      try { const r = await callApi("/me"); if (r.status === 200) me = r.body; } catch (e) { me = null; }
+      if (IS_LOCAL) {
+        state.deviceId = DEVICE_PARAM || (stored && stored.device_id) || randomId("pc-");
+        state.deviceName = DEVICE_PARAM ? `${DEVICE_PARAM} (test)` : "PC";
+        state.paired = true;
+        $("pairBtn").classList.remove("hidden");
+      } else if (me && me.paired) {
+        state.deviceId = me.device_id;
+        state.deviceName = me.name || me.device_id;
+        state.paired = true;
+      } else if (!me && stored && stored.device_id) {
+        state.deviceId = stored.device_id;       // hors ligne : l'appareil appairé reste lui-même
+        state.deviceName = stored.name || stored.device_id;
+        state.paired = true;
+      } else {
+        showPairing();
+        return false;
+      }
+      store.set("device", { device_id: state.deviceId, name: state.deviceName });
+      return true;
+    }
+
+    async function boot() {
+      await store.init();
+      const [device, lease, session, outbox, synced, points, rewards, cachedTasks, rejected] = await Promise.all([
+        store.get("device"), store.get("lease"), store.get("session"), store.get("outbox"), store.get("synced"),
+        store.get("points"), store.get("rewards"), store.get("tasks"), store.get("rejected")
+      ]);
+      if (cachedTasks && Array.isArray(cachedTasks.tasks)) {
+        state.tasks = cachedTasks.tasks;
+        state.tasksUpdatedAtMs = cachedTasks.updated_at_ms || 0;
+        state.sourceNote = "Tâches en cache local, en attente du connecteur.";
+      }
+      if (Array.isArray(outbox)) state.outbox = outbox;
+      if (Array.isArray(rejected)) state.rejected = rejected;
+      if (Array.isArray(synced)) state.syncedEventIds = synced;
+      if (points) {
+        state.points = points.points || 0;
+        state.awardedEventIds = points.awarded || [];
+        state.history = points.history || [];
+      }
+      if (Array.isArray(rewards)) state.rewards = rewards;
+      if (lease && lease.lease !== undefined) {
+        state.lease = lease.lease;
+        state.leaseLocal = !!lease.local;
+        state.pending = lease.pending || null;
+        state.seenRevision = lease.seen === undefined ? null : lease.seen;
+        if (session) state.session = session;
+      }
+      $("storageNote").textContent = store.isPersistent()
+        ? "Données enregistrées sur cet appareil (IndexedDB) : la file d'envoi, les points et la session survivent à un rechargement."
+        : "Stockage persistant indisponible ici : les données seront perdues au rechargement.";
+
+      if (!(await whoAmI(device))) { renderAll(); return; }
+
+      // Le minuteur a pu se terminer pendant que l'app était fermée.
+      if (state.lease && state.lease.state === "running" && remainingSec() === 0 && isHeldLocally()) {
+        await finalizeSession("completed");
+      } else {
+        scheduleEndNotification();
+      }
+      renderAll();
+      flushOutbox();
+      fetchTasks();
+      refreshLease();
+      openEvents();
+      setInterval(fetchTasks, TASKS_REFRESH_MS);
+      setInterval(() => {
+        renderTimer();
+        if (state.lease && state.lease.state === "running" && remainingSec() === 0 && isHeldLocally()) {
+          finalizeSession("completed");
+        }
+      }, 500);
+      setInterval(heartbeat, HEARTBEAT_MS);
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    boot();
+  </script>
+</body>
+</html>
