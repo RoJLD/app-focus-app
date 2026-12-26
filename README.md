@@ -18,6 +18,13 @@ pip install pytest && pytest     # the tests
 
 The app keeps its state in `~/.focus-connector` (or `$FOCUS_CONNECTOR_HOME`), outside this repository. The files in `fixtures/` are invented.
 
+Two theatre apps on the hub's bus can show their next session here and add the lines still to learn as tasks. Name them
+in `theatre.json`, in that same folder, then restart the connector; without the file, nothing changes:
+
+```json
+{"v": 1, "troupe": "my-troupe-app", "notebook": "my-notebook-app"}
+```
+
 The code's comments cite an internal specification (`SPEC §…`, `ADR`, `wi-…`) that is not part of this repository.
 
 ## License

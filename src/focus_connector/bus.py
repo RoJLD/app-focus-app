@@ -16,7 +16,8 @@ It also reads (ADR of this repo of 2026-12-08): :meth:`Bus.listen` keeps one con
 (:class:`Reader`: SUBSCRIBE at QoS 1, PUBACK for each message, PINGREQ to keep it alive, a new connection after a
 loss), so that Plantes' ``hub/plantes/pause`` reaches the break screen (:mod:`.plantes`), and Envies' retained pool
 ``hub/envies/etat/recompenses`` the reward offer (:mod:`.rewards`, which publishes the owner's pick on
-``hub/focus/recompense_choisie`` through :meth:`Bus.publish`). The broker's ACL lets an identity read what the hub's
+``hub/focus/recompense_choisie`` through :meth:`Bus.publish`), and the theatre apps' agendas, moved sessions and
+texts to learn (:mod:`.theatre`). The broker's ACL lets an identity read what the hub's
 registry lists it as a consumer of.
 
 Configuration, from the environment of ``focus-connector serve``:

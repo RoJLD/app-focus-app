@@ -23,8 +23,8 @@ the brain's secrets store ``hub-bus-focus``, else ``HUB_BUS_PASSWORD_FOCUS``, el
 without them the bus is off and says why at start and in ``/api/health``. On the same bus it reads Plantes'
 ``hub/plantes/pause``, the round proposed for the break after a completed session, which the PWA shows on its break
 screen (« Tournée : N plantes (~M min) »); ``PLANTES_URL``, when set, is the Plantes page its link opens. It also
-reads Envies' retained reward pool (``hub/envies/etat/recompenses``): the end screen of a completed session offers three
-of its entries and publishes the owner's pick as ``hub/focus/recompense_choisie``; nothing is offered without the bus or
+reads the theatre apps' topics (:mod:`.theatre`, once ``<state>/theatre.json`` names them) and Envies' retained reward pool
+(``hub/envies/etat/recompenses``): the end screen of a completed session offers three of its entries and publishes the owner's pick as ``hub/focus/recompense_choisie``; nothing is offered without the bus or
 with an empty pool.
 
 ``serve`` also keeps the session lease (``/api/lease``, ``<state>/lease.json``): a lease file it cannot read, or of a

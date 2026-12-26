@@ -13,7 +13,7 @@ import pytest
 from test_bus import SECRET, Broker, until
 from test_connector import FAKE, call, env, event_for  # noqa: F401  (env: a fixture)
 
-from focus_connector import bus, connector, mapping, rewards, server
+from focus_connector import bus, connector, mapping, rewards, server, theatre
 
 WEB = Path(__file__).resolve().parents[1] / "src" / "focus_connector" / "web" / "index.html"
 NOW = 1_767_258_000_000
@@ -125,6 +125,8 @@ def test_the_offers_kept_are_bounded():
 
 @pytest.fixture
 def linked(env, broker):  # noqa: F811
+    env["state"].mkdir(parents=True, exist_ok=True)
+    (env["state"] / theatre.APPS_FILE).write_text('{"v": 1, "troupe": "demo-troupe", "notebook": "demo-notebook"}')
     conn = connector.Connector(FAKE, env["state"], now_ms=lambda: NOW, bus=bus.Bus(broker.url, "focus", SECRET))
     httpd = server.serve(conn, 0)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -232,12 +234,13 @@ def test_with_the_bus_off_nothing_is_offered_nor_published_and_the_route_says_wh
         httpd.server_close()
 
 
-def test_start_reads_envies_pool_beside_plantes_round(linked):
+def test_start_reads_envies_pool_beside_plantes_round_and_the_theatre(linked):
     conn = linked["conn"]
     conn.start()
     until(lambda: conn.bus.reading(rewards.TOPIC) is not None)
-    assert conn.listen_to_envies() is True
-    assert sorted(r.topic for r in conn.bus.readers) == sorted([rewards.TOPIC, "hub/plantes/pause"])
+    assert conn.listen_to_envies() is True and conn.listen_to_theatre() is True
+    assert sorted(r.topic for r in conn.bus.readers) == sorted([rewards.TOPIC, "hub/plantes/pause", *conn.theatre.apps.topics])
+    assert len(conn.bus.readers) == 7
 
 
 def test_the_pwa_offers_the_entries_on_its_end_screen_and_posts_the_pick():

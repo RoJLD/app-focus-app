@@ -11,7 +11,8 @@ it once by ``event_id``: a replay answers 0x04 DUPLICATE_EVENT_IGNORED and appen
 then announced on the hub's bus as ``hub/focus/session_fin`` (:mod:`.bus`, off without ``HUB_BUS_URL``); the round Plantes
 proposes for the break after it (``hub/plantes/pause``) is kept by session for the PWA (:mod:`.plantes`), and three
 entries of Envies' reward pool (``hub/envies/etat/recompenses``) are offered after it, the owner's pick published as
-``hub/focus/recompense_choisie`` (:mod:`.rewards`). The engine's ledger is
+``hub/focus/recompense_choisie`` (:mod:`.rewards`). The two theatre apps' agendas, moved sessions and texts to learn
+are read there too (:mod:`.theatre`): the next session on the page, one task per show. The engine's ledger is
 the idempotency registry (FA-5); the connector keeps only the ``task_id -> external_ref`` map of the tasks it has
 served, so an outcome for a task that has left the queue since still reaches its item. An outcome for a task it never
 served is recorded all the same (the minutes are the owner's) and answered with 0x05 BACKLINK_NOT_FOUND.
@@ -37,7 +38,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import academy, contracts, engine, lease, mapping, plantes, rewards
+from . import academy, contracts, engine, lease, mapping, plantes, rewards, theatre
 from .bus import Bus
 
 SNAPSHOT_V = 1
@@ -63,6 +64,7 @@ class Connector:
         self.bus = bus if bus is not None else Bus()   # off unless given: serve passes Bus.from_env()
         self.rounds = plantes.Rounds(now_ms)   # Plantes' round for the break, read on the bus (listen_to_plantes)
         self.pool = rewards.Pool()             # Envies' reward pool, read on the bus (listen_to_envies)
+        self.theatre = theatre.Theatre(now_ms, tz, theatre.load_apps(state_dir))   # listen_to_theatre
         self.plantes_url = plantes_url
         self.state_dir = Path(state_dir)
         self.fallback_base = fallback_base or "http://127.0.0.1:8765"
@@ -151,11 +153,12 @@ class Connector:
 
     def start(self) -> None:
         """Refresh in the background: now, then every ``refresh_s`` seconds or when an outcome asks for it; and read
-        Plantes' round for the break and Envies' reward pool on the bus."""
+        Plantes' round for the break, Envies' reward pool and the theatre apps on the bus."""
         if self._thread is not None:
             return
         self.listen_to_plantes()
         self.listen_to_envies()
+        self.listen_to_theatre()
 
         def loop():
             while not self._stop.is_set():
@@ -205,6 +208,20 @@ class Connector:
             return True
         return self.bus.listen(rewards.TOPIC, self.pool.receive, **reader_kw)
 
+    def listen_to_theatre(self, **reader_kw) -> bool:
+        """Read the theatre apps' topics into :attr:`theatre`; False when the bus is off or no app is named."""
+        topics = self.theatre.apps.topics
+        return bool(topics) and all([
+            self.bus.reading(topic) is not None or self.bus.listen(topic, self.theatre.receive, **reader_kw)
+            for topic in topics])
+
+    def theatre_view(self) -> tuple[int, dict]:
+        """The next session the theatre apps announced (``next``, null when none) and the moves to show once each
+        (``moves``), with the server's ``now_ms``; null and [] with the bus off or without these apps."""
+        coming = self.theatre.upcoming()
+        return 200, {"ok": True, "now_ms": self.now_ms(), "next": coming[0] if coming else None,
+                     "moves": self.theatre.moves(), "reading": self.bus.enabled and bool(self.theatre.apps.topics)}
+
     def reward_offer(self, session_id: str) -> tuple[int, dict]:
         """The reward offered after ``session_id``: ``offer``, up to three entries of Envies' pool (none with the bus
         off or an empty pool), ``picked`` (the entry id the owner picked, or null), ``reading`` and ``why``."""
@@ -249,29 +266,38 @@ class Connector:
     # --- fetchTasks ---
 
     def fetch_tasks(self, since_ms: int = 0) -> tuple[int, dict]:
-        """The snapshot's tasks and the decks' tasks; ``unchanged`` (and no tasks) when neither is newer than
+        """The snapshot's tasks, the decks' and the theatre texts'; ``unchanged`` (and no tasks) when none is newer than
         ``since_ms``. ``warning``: the first of ``warnings`` (the Brain's, then one per deck that cannot serve)."""
         with self._lock:
             tasks, at, warning = list(self.tasks), self.updated_at_ms, self.warning
         cards, deck_warnings = self.academy.tasks(self.fallback_base, refresh=False)
+        texts = self._theatre_tasks()
         if not at:
             warning = warning or contracts.error(contracts.SOURCE_UNREACHABLE,
                                                  "the first snapshot of the Brain's queue is being built; try again")
-            if not cards:
+            if not cards and not self.theatre.updated_at_ms():   # the notebook's last word may be: all learnt
                 return 503, {"ok": False, **warning}
         warnings = ([warning] if warning else []) + deck_warnings
-        newest = max(at, self.academy.updated_at_ms if self.academy.decks else 0)
+        newest = max(at, self.academy.updated_at_ms if self.academy.decks else 0, self.theatre.updated_at_ms())
         unchanged = since_ms >= newest
         body = {"ok": True, "updated_at_ms": newest, "unchanged": unchanged,
-                "tasks": [] if unchanged else tasks + cards, "warning": warnings[0] if warnings else None,
+                "tasks": [] if unchanged else tasks + cards + texts,
+                "warning": warnings[0] if warnings else None,
                 "warnings": warnings}
         return 200, body
+
+    def _theatre_tasks(self) -> list[dict]:
+        """The texts' tasks, their refs kept: an outcome sent once the text is learnt still names it."""
+        texts = self.theatre.tasks(self.fallback_base)
+        with self._lock:
+            self.refs.update({t["task_id"]: t["external_ref"] for t in texts})
+        return texts
 
     def task(self, tid: str) -> tuple[int, dict]:
         with self._lock:
             found = next((t for t in self.tasks if t["task_id"] == tid), None)
         if found is None:
-            found = next((t for t in self.academy.tasks(self.fallback_base, refresh=False)[0]
+            found = next((t for t in self.academy.tasks(self.fallback_base, refresh=False)[0] + self._theatre_tasks()
                           if t["task_id"] == tid), None)
         if found is None:
             return 404, {"ok": False, **contracts.error(contracts.BACKLINK_NOT_FOUND,
@@ -336,5 +362,6 @@ class Connector:
         body["decks"] = self.academy.summaries()
         body["bus"] = self.bus.status()
         body["rewards"] = self.pool.summary()
+        body["theatre"] = self.theatre.summary()
         body["lease"] = self.lease.summary()
         return body

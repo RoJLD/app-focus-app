@@ -23,6 +23,9 @@ def _string(body: bytes, at: int) -> tuple[str, int]:
     return body[at + 2:at + 2 + n].decode("utf-8"), at + 2 + n
 
 
+PUBLISHERS = ("plantes", "envies", "demo-troupe", "demo-notebook")   # the other apps the tests speak for
+
+
 class Broker:
     """A stand-in broker on a free loopback port: it admits ``user``, Plantes' and Envies' identities with ``SECRET``
     (CONNACK 5 otherwise), keeps each PUBLISH (topic, qos, retain, payload), answers PUBACK and hands it on at QoS 1 to
@@ -63,7 +66,7 @@ class Broker:
                 user, at = _string(body, at) if flags & 0x80 else ("", at)
                 password, at = _string(body, at) if flags & 0x40 else ("", at)
                 self.logins.append(user)
-                ok = not self.refuse and user in (self.user, "plantes", "envies") and password == SECRET
+                ok = not self.refuse and user in (self.user, *PUBLISHERS) and password == SECRET
                 conn.sendall(b"\x20\x02\x00" + (b"\x00" if ok else b"\x05"))
                 if not ok:
                     return
