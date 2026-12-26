@@ -2,6 +2,8 @@
 
 A focus timer whose tasks come from connectors: a local server and the web app it serves, with one session shared between the PC and the phone. An installable web app, in French.
 
+For anyone who finds it hard to get started.
+
 ## Run it
 
 Python 3.10 or later.
