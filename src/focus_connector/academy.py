@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """The Academy deck: the owner's revision cards as one focus task per deck, and the review scheduler kept with the
-deck (slice 2, ``spec-brain-focus-app`` §2.3 and §4).
+deck (slice 2).
 
 **Who schedules.** The Academy does (« l'Academy reste maître de l'algorithme de répétition espacée »). Until the
 Academy has a realisation of its own, the deck file below *is* the Academy: the scheduler lives beside it, in this

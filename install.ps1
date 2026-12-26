@@ -3,7 +3,7 @@
   The focus app's installer on this PC: a plan by default, -Apply to do it. Safe to run again.
 
 .DESCRIPTION
-  Each step says what it does, whether it is already done, and how to do it (the hub apps' installer, as Plantes').
+  Each step says what it does, whether it is already done, and how to do it (the hub's installer, as Plantes').
 
   The deploy profile is kept in <state>\profile.json (the connector's state folder: $env:FOCUS_CONNECTOR_HOME, else
   ~\.focus-connector), which focus-connector serve reads:

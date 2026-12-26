@@ -193,7 +193,7 @@ def test_the_identity_s_own_password_variable_wins_over_hub_bus_password():
 
 
 def test_the_brain_s_secrets_store_comes_first_as_hub_ps1_launch_reads_it(tmp_path):
-    # brain up focus never passes through hub.ps1 launch (hub-apps ADR-069): the connector reads the store itself
+    # brain up focus never passes through hub.ps1 launch (the hub's ADR-069): the connector reads the store itself
     store = tmp_path / "brain" / "secrets"
     store.mkdir(parents=True)
     (store / "hub-bus-focus").write_text(SECRET + "\n", encoding="utf-8")
@@ -238,7 +238,7 @@ def test_session_fin_is_the_catalogue_s_v1_message():
     assert (m["type"], m["source"], m["version"]) == ("session_fin", "focus", 1)
     assert m["ts"] == "2026-01-01T09:25:00.000Z" == m["data"]["endedAt"]
     assert m["data"]["startedAt"] == "2026-01-01T09:00:00.000Z"
-    # hub-apps ADR-019: the required fields, then the optional ones; no task, no device
+    # the hub's ADR-019: the required fields, then the optional ones; no task, no device
     assert {k: m["data"][k] for k in ("sessionId", "minutes", "outcome")} == {
         "sessionId": EVENT["session_id"], "minutes": 25, "outcome": "completed"}
     assert m["data"]["eventId"] == EVENT["event_id"]
