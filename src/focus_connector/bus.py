@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-"""The focus app on the hub's bus (hub-apps ``docs/bus.md``, ADR-015 and ADR-019 there; ADR of this repo of 2026-12-07):
+"""The focus app on the hub's bus (the hub's ``docs/bus.md``, ADR-015 and ADR-019 there; ADR of this repo of 2026-12-07):
 ``hub/focus/session_fin`` once per session outcome the Brain's ledger recorded, so that another app (Radar's reward
 mode) learns that a session ended.
 
@@ -22,11 +22,11 @@ registry lists it as a consumer of.
 Configuration, from the environment of ``focus-connector serve``:
 
 - ``HUB_BUS_URL``: ``mqtt://127.0.0.1:1883`` (only ``mqtt://``: the hub's broker listens on the loopback);
-- ``HUB_BUS_USER``: the identity, ``focus`` by default (hub-apps ``apps/focus.json``);
-- the identity's password, looked up as hub-apps' ``hub.ps1 launch`` does (ADR-069 there), since the focus stack
+- ``HUB_BUS_USER``: the identity, ``focus`` by default (the hub's ``apps/focus.json``);
+- the identity's password, looked up as the hub's ``hub.ps1 launch`` does (ADR-069 there), since the focus stack
   starts by ``brain up focus`` and never passes through that launch: first the brain's secrets store,
   ``hub-bus-focus`` (``hub-bus-<id>``; the file ``BRAIN_SECRET_HUB_BUS_FOCUS`` names, else
-  ``%BRAIN_HOME%\\secrets\\hub-bus-focus``, else ``~/.brain/secrets/hub-bus-focus``, hub-apps ADR-038), then
+  ``%BRAIN_HOME%\\secrets\\hub-bus-focus``, else ``~/.brain/secrets/hub-bus-focus``, the hub's ADR-038), then
   ``HUB_BUS_PASSWORD_FOCUS`` (``HUB_BUS_PASSWORD_<ID>``, the hub kit's per-app variable since kit 0.20.0), then
   ``HUB_BUS_PASSWORD``. On a machine running the hub's bridge, ``HUB_BUS_PASSWORD`` is the bridge's own: use the store
   or the per-app one. Its value is never printed; ``status()`` says where it came from (``password_from``).
@@ -93,7 +93,7 @@ def read_envelope(payload: bytes, type_: str, source: str, version: int) -> dict
     """The message read from ``payload`` when its envelope is ``source``'s ``type_`` at major ``version``, else None.
 
     The hub's contract 1 carries an integer ``version``; contract 2 (a newer kit: an ``event_id``, a ``schema_version``
-    such as ``"1.0.0"``) is read the same way, by its major (hub-apps ``docs/bus.md``)."""
+    such as ``"1.0.0"``) is read the same way, by its major (the hub's ``docs/bus.md``)."""
     try:
         msg = json.loads(payload)
     except (ValueError, UnicodeDecodeError):
@@ -327,11 +327,11 @@ def password_var(user: str) -> str:
     return "HUB_BUS_PASSWORD_" + "".join(c if c.isalnum() else "_" for c in user.upper())
 
 
-SECRET_MAX_BYTES = 65536   # hub-apps lib/secrets.ps1 $SecretMaxBytes
+SECRET_MAX_BYTES = 65536   # the hub's lib/secrets.ps1 $SecretMaxBytes
 
 
 def secret_path(name: str, env: Mapping[str, str]) -> Path | None:
-    """Where the brain's secrets store keeps ``name`` (hub-apps ADR-038, ``Get-SecretPath``): the file
+    """Where the brain's secrets store keeps ``name`` (the hub's ADR-038, ``Get-SecretPath``): the file
     ``BRAIN_SECRET_<NAME>`` names, else ``<BRAIN_HOME>/secrets/<name>``, else ``<home>/.brain/secrets/<name>``; None
     when ``env`` names no home (a test's environment: never the real store)."""
     override = env.get("BRAIN_SECRET_" + name.upper().replace("-", "_"))
@@ -348,7 +348,7 @@ def secret_path(name: str, env: Mapping[str, str]) -> Path | None:
 
 def bus_password(user: str, env: Mapping[str, str]) -> tuple[str, str]:
     """The identity's password and where it came from (``store``, its own variable, ``HUB_BUS_PASSWORD``), or
-    ("", "") when none has it; the order of hub-apps' ``Get-AppBusEnv``. A store file that is empty, too large or
+    ("", "") when none has it; the order of the hub's ``Get-AppBusEnv``. A store file that is empty, too large or
     unreadable is passed over."""
     path = secret_path(f"hub-bus-{user}", env)
     try:
