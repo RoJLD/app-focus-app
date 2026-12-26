@@ -271,6 +271,7 @@ def test_health_reports_the_snapshot(running):
     running["conn"].refresh()
     _, body = call(running["port"], "GET", "/api/health")
     bus, lease_, rewards_ = body.pop("bus"), body.pop("lease"), body.pop("rewards")
+    assert body.pop("theatre") == {"agendas": {}, "texts": None, "moves": 0, "error": ""}      # tests/test_theatre.py: on the bus
     assert body == {"ok": True, "updated_at_ms": 1_767_258_000_000, "tasks": 4, "warning": None, "decks": []}
     assert rewards_ == {"received": False, "entries": 0, "updatedAt": None}   # tests/test_reward_offer.py: a pool
     assert lease_ == {"revision": 0, "state": None, "holder": None, "expired": False, "outcomes_counted": 0}

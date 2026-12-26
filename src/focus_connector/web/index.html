@@ -176,6 +176,18 @@
       border: 1px solid var(--border);
       margin-bottom: 16px;
     }
+    .theatre-box {
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      font-size: 0.9rem;
+    }
+    .theatre-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .theatre-row + .theatre-row:not(.hidden) { margin-top: 8px; }
+    .theatre-row > span { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+    .theatre-box.moved { border-color: var(--warn-line); background: var(--warn-soft); }
     .break-box {
       padding: 14px 16px;
       margin-bottom: 16px;
@@ -345,6 +357,15 @@
       </h2>
       <div id="activeTaskDetails" style="font-size: 0.83rem; color: var(--muted); margin-bottom: 14px;"></div>
 
+      <!-- Le théâtre, dit par les deux apps que nomme theatre.json sur le bus du hub : une séance déplacée, la prochaine séance. -->
+      <div id="theatreMoves" class="theatre-box moved hidden" role="status"></div>
+      <div id="theatreNext" class="theatre-box hidden">
+        <div class="theatre-row">
+          <span id="theatreNextText"></span>
+          <button id="theatreFitBtn" type="button" class="hidden"></button>
+        </div>
+      </div>
+
       <div class="timer-box">
         <div style="font-size: 0.8rem; color: var(--muted);" id="timerStateLabel">PRÊT</div>
         <div class="timer-display" id="timerDisplay">25:00</div>
@@ -429,6 +450,8 @@
     const TASKS_REFRESH_MS = 60000;
     const PAUSE_POLL_MS = 3000;        // la tournée de Plantes pour la pause : demandée toutes les 3 s…
     const PAUSE_POLL_FOR_MS = 180000;  // …pendant 3 min après la fin de la session
+    const THEATRE_MARGIN_MS = 15 * 60000;  // une session proposée avant une séance finit 15 min plus tôt…
+    const THEATRE_MIN_MIN = 5;             // …et dure au moins 5 min
     const CODE_NAMES = {
       1: "SCHEMA_MISMATCH", 2: "AUTH_EXPIRED", 3: "SOURCE_UNREACHABLE",
       4: "DUPLICATE_EVENT_IGNORED", 5: "BACKLINK_NOT_FOUND"
@@ -558,8 +581,10 @@
       awardedEventIds: [],
       rewards: DEFAULT_REWARDS.map(r => ({ ...r })),
       history: [],
-      breakFor: null              // la pause après une session terminée ici : {session_id, untilMs, round, plantesUrl,
+      breakFor: null,             // la pause après une session terminée ici : {session_id, untilMs, round, plantesUrl,
                                   //   offer, picked, pickEventId, rewardError}
+      theatre: { next: null, moves: [] },   // la prochaine séance et les séances déplacées (GET /api/theatre)
+      movesSeen: []               // les annonces de séance déplacée déjà lues sur cet appareil
     };
 
     let endNotificationTimer = null;
@@ -662,6 +687,75 @@
         state.sourceNote = `Connecteur injoignable (0x03 SOURCE_UNREACHABLE) : tâches en cache local.`;
       }
       renderAll();
+    }
+
+    // ---------- Le théâtre : la prochaine séance, une séance déplacée ----------
+
+    // Les apps du théâtre les disent sur le bus du hub, le connecteur les garde. Rien ne s'affiche sans eux.
+    async function fetchTheatre() {
+      if (state.isOffline || !state.paired) return;
+      try {
+        const { status, body } = await callApi("/theatre");
+        if (status === 200 && body.ok) state.theatre = { next: body.next || null, moves: body.moves || [] };
+      } catch (e) { /* hors ligne : la dernière réponse reste, jusqu'à l'heure de la séance */ }
+      renderTheatre();
+    }
+
+    const hourText = h => `${Number(h.slice(0, 2))} h${h.slice(3) === "00" ? "" : ` ${h.slice(3)}`}`;
+    const clockText = ms => hourText(new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
+
+    function dayText(iso) {
+      const day = new Date(`${iso}T00:00:00`);
+      const today = new Date(now());
+      today.setHours(0, 0, 0, 0);
+      const days = Math.round((day - today) / DAY_MS);
+      if (days === 0) return "aujourd'hui";
+      if (days === 1) return "demain";
+      return day.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    }
+    const whenText = w => `${dayText(w.date)}${w.heure ? ` à ${hourText(w.heure)}` : ""}`;
+
+    // Les minutes d'une session qui finit à temps avant la prochaine séance ; null quand rien ne presse.
+    function minutesBeforeSession(task) {
+      const n = state.theatre.next;
+      if (!task || !n || !n.starts_at_ms) return null;
+      const room = Math.floor((n.starts_at_ms - THEATRE_MARGIN_MS - now()) / 60000);
+      return room < task.estimated_min ? room : null;
+    }
+
+    function renderTheatre() {
+      const t = now();
+      let n = state.theatre.next;
+      if (n && n.starts_at_ms && n.starts_at_ms <= t) n = state.theatre.next = null;
+      $("theatreNext").classList.toggle("hidden", !n);
+      const fit = $("theatreFitBtn");
+      fit.classList.add("hidden");
+      if (n) {
+        const inMin = n.starts_at_ms ? Math.ceil((n.starts_at_ms - t) / 60000) : null;
+        const l = state.lease;
+        const open = !!l && l.state !== "completed";
+        let text = `${n.titre} : ${whenText(n)}${inMin !== null && inMin <= 90 ? `, dans ${inMin} min` : ""}.`;
+        if (open && l.state === "running" && n.starts_at_ms && l.ends_at_ms > n.starts_at_ms) {
+          text += " La session en cours finit après le début.";
+        }
+        $("theatreNextText").textContent = text;
+        const room = open ? null : minutesBeforeSession(activeTask());
+        if (room !== null && room >= THEATRE_MIN_MIN && state.paired) {
+          fit.textContent = `Démarrer ${room} min (fin à ${clockText(t + room * 60000)})`;
+          fit.classList.remove("hidden");
+        }
+      }
+      const moves = state.theatre.moves.filter(m => !state.movesSeen.includes(m.key));
+      const box = $("theatreMoves");
+      box.classList.toggle("hidden", !moves.length);
+      box.replaceChildren(...moves.map(m => el("div", { className: "theatre-row" }, [
+        el("span", { text: `Séance déplacée. ${m.titre} : ${whenText(m.apres)} (avant : ${whenText(m.avant)}).` }),
+        el("button", { type: "button", text: "Compris", onclick: () => {
+          state.movesSeen = state.movesSeen.concat([m.key]).slice(-100);
+          store.set("movesSeen", state.movesSeen);
+          renderTheatre();
+        } })
+      ])));
     }
 
     // ---------- Bail de session : ActiveSessionSync (le serveur décide) ----------
@@ -824,10 +918,11 @@
     }
 
     // Une nouvelle session sur cet appareil : locale d'abord, revendiquée auprès du serveur aussitôt que possible.
-    function newSession(task, running) {
+    // ``minutes`` : une durée autre que celle de la tâche (une session qui finit avant une séance).
+    function newSession(task, running, minutes) {
       if (!task) return;
       const t = now();
-      const rem = task.estimated_min * 60;
+      const rem = (minutes || task.estimated_min) * 60;
       state.seenRevision = state.lease ? state.lease.revision : null;
       state.lease = {
         schema_version: SCHEMA_VERSION,
@@ -872,7 +967,7 @@
       renderAll();
     }
 
-    function startSession() {
+    function startSession(minutes) {
       if (liveElsewhere() || !state.paired) return;
       if (state.lease && isHeldLocally() && state.lease.state === "running") return;
       if ("Notification" in window && Notification.permission === "default") {
@@ -888,7 +983,7 @@
         renderAll();
         return;
       }
-      newSession(activeTask(), true);   // aucune session vivante ailleurs : une nouvelle, ici
+      newSession(activeTask(), true, minutes);   // aucune session vivante ailleurs : une nouvelle, ici
     }
 
     function pauseSession() {
@@ -1291,7 +1386,7 @@
         const deadline = task.priority_signals.deadline_iso;
         const days = daysUntil(deadline, t);
         const meta = el("div", { className: "task-meta" }, [
-          el("span", { className: `pill source-${task.source}`, text: task.source.toUpperCase() }),
+          el("span", { className: `pill source-${task.source}`, text: task.theatre_text ? "THÉÂTRE" : task.source.toUpperCase() }),
           el("span", { className: "pill", text: `${task.estimated_min} min` }),
           el("span", { className: "pill", title: score.detail, text: `Score ${score.total}` }),
           el("span", { className: "pill", text: `Énergie ${task.energy_cost}/5 · Aversion ${task.aversion_score}/5` })
@@ -1386,10 +1481,23 @@
       const backlink = $("backlinkDisplay");
       backlink.textContent = "";
       if (task) {
-        backlink.appendChild(document.createTextNode(`Lien retour : ${task.backlink_uri} · `));
-        backlink.appendChild(el("a", { href: sameOrigin(task.fallback_url), target: "_blank", rel: "noopener", text: "ouvrir" }));
+        const text = task.theatre_text;
+        if (text) {
+          // Le lien du carnet est une adresse de ce PC : un téléphone ne l'ouvrirait pas.
+          if (IS_LOCAL && /^https?:\/\//.test(text.link || "")) {
+            backlink.appendChild(el("a", { href: text.link, target: "_blank", rel: "noopener", text: "ouvrir le carnet" }));
+          } else {
+            backlink.textContent = "Le texte est dans ton carnet.";
+          }
+        } else {
+          backlink.appendChild(document.createTextNode(`Lien retour : ${task.backlink_uri} · `));
+          backlink.appendChild(el("a", { href: sameOrigin(task.fallback_url), target: "_blank", rel: "noopener", text: "ouvrir" }));
+        }
         const how = task.brain_entry && task.brain_entry.entries.length ? task.brain_entry.entries[0].how : "";
-        $("activeTaskDetails").textContent = (task.project_context
+        const due = task.priority_signals.deadline_iso;
+        $("activeTaskDetails").textContent = text
+          ? `Scènes à apprendre : ${text.scenes} sur ${text.total}${due ? ` · Pour : ${dayText(due)}` : ""}`
+          : (task.project_context
           ? `Projet Brain : ${task.project_context.project_slug} · Échéance : ${task.project_context.deadline_iso || "aucune"}`
           : `Source : ${task.external_ref}`) + (how ? ` · Pour la clore : ${how}` : "");
       } else {
@@ -1423,6 +1531,7 @@
       $("abortSessionBtn").disabled = !mine;
       $("newSessionBtn").classList.add("hidden");
 
+      renderTheatre();
       renderTimer();
       renderBreak();
       renderAcademy();
@@ -1448,6 +1557,11 @@
 
     $("completeSessionBtn").addEventListener("click", () => finalizeSession("completed"));
     $("abortSessionBtn").addEventListener("click", () => finalizeSession("aborted"));
+    $("theatreFitBtn").addEventListener("click", () => {
+      const room = minutesBeforeSession(activeTask());   // recompté : le bouton a pu attendre
+      if (room === null || room >= THEATRE_MIN_MIN) startSession(room);
+      else renderTheatre();
+    });
     $("newSessionBtn").addEventListener("click", () => startSession());
 
     $("revealAnswerBtn").addEventListener("click", () => {
@@ -1487,7 +1601,7 @@
       state.isOffline = !state.isOffline;
       e.target.textContent = state.isOffline ? "Mode : Hors ligne (file locale)" : "Mode : En ligne";
       if (state.isOffline) { closeEvents(); state.linkUp = false; }
-      else { openEvents(); syncLease(); flushOutbox(); fetchTasks(); }
+      else { openEvents(); syncLease(); flushOutbox(); fetchTasks(); fetchTheatre(); }
       renderAll();
     });
 
@@ -1509,12 +1623,13 @@
 
     window.addEventListener("online", () => {
       if (state.isOffline) return;
-      openEvents(); syncLease(); flushOutbox(); fetchTasks();
+      openEvents(); syncLease(); flushOutbox(); fetchTasks(); fetchTheatre();
     });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) return;
       if (!eventsUp && !state.isOffline) openEvents();
       refreshLease();
+      fetchTheatre();
       renderAll();
     });
 
@@ -1552,15 +1667,17 @@
 
     async function boot() {
       await store.init();
-      const [device, lease, session, outbox, synced, points, rewards, cachedTasks, rejected] = await Promise.all([
+      const [device, lease, session, outbox, synced, points, rewards, cachedTasks, rejected, movesSeen] = await Promise.all([
         store.get("device"), store.get("lease"), store.get("session"), store.get("outbox"), store.get("synced"),
-        store.get("points"), store.get("rewards"), store.get("tasks"), store.get("rejected")
+        store.get("points"), store.get("rewards"), store.get("tasks"), store.get("rejected"),
+        store.get("movesSeen")
       ]);
       if (cachedTasks && Array.isArray(cachedTasks.tasks)) {
         state.tasks = cachedTasks.tasks;
         state.tasksUpdatedAtMs = cachedTasks.updated_at_ms || 0;
         state.sourceNote = "Tâches en cache local, en attente du connecteur.";
       }
+      if (Array.isArray(movesSeen)) state.movesSeen = movesSeen;
       if (Array.isArray(outbox)) state.outbox = outbox;
       if (Array.isArray(rejected)) state.rejected = rejected;
       if (Array.isArray(synced)) state.syncedEventIds = synced;
@@ -1592,9 +1709,10 @@
       renderAll();
       flushOutbox();
       fetchTasks();
+      fetchTheatre();
       refreshLease();
       openEvents();
-      setInterval(fetchTasks, TASKS_REFRESH_MS);
+      setInterval(() => { fetchTasks(); fetchTheatre(); }, TASKS_REFRESH_MS);
       setInterval(() => {
         renderTimer();
         if (state.lease && state.lease.state === "running" && remainingSec() === 0 && isHeldLocally()) {

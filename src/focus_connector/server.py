@@ -20,6 +20,8 @@ Routes:
   (``offer``, [] with the bus off or an empty pool), the entry picked (``picked``), ``reading``, ``why``;
 - ``POST /api/rewards/pick``: ``{session_id, entry_id, event_id, device_id}``, the owner's pick, published once on
   ``hub/focus/recompense_choisie`` (:mod:`.rewards`);
+- ``GET /api/theatre``: the next session the theatre apps announced (``next``) and the sessions that moved
+  (``moves``), null and [] without them (:mod:`.theatre`);
 - ``GET /api/me``: who is calling: the PC's own page (``local``), or a device and whether it is paired;
 - ``POST /api/pair``: ``{code, name}``, a device's pairing (:mod:`.access`), its token set as a cookie;
 - the PC's page only: ``POST /api/pair/new`` (a one-time code), ``GET /api/devices``, ``POST /api/devices/revoke``,
@@ -238,6 +240,8 @@ def make_handler(connector: Connector, port: int, profile: access.Profile | None
                 self._json(200, connector.health())
             elif url.path in by_session:
                 self._json(*by_session[url.path]((parse_qs(url.query).get("session_id") or [""])[0]))
+            elif url.path == "/api/theatre":
+                self._json(*connector.theatre_view())
             elif url.path == "/api/me":
                 self._json(200, self._me())
             elif url.path == "/api/devices":
