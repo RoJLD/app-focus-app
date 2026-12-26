@@ -17,7 +17,7 @@ focus-connector = "focus_connector.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-focus_connector = ["*.json", "web/*"]
+focus_connector = ["*.json", "web/*", "web/*/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -3,7 +3,7 @@
 nothing listens on the network; the phone's path is the network profile's, through Tailscale serve).
 
 Routes:
-- ``GET /`` (and ``/index.html``, ``/manifest.json``, ``/sw.js``): the PWA, served from this package, so it calls the
+- ``GET /`` (``/index.html``, ``/manifest.json``, ``/sw.js`` and its look): the PWA, served from this package, so it calls the
   API from its own origin;
 - ``GET /api/tasks?since_ms=N``: fetchTasks, answered from the snapshot;
 - ``GET /api/tasks/<task_id>``: one task (the tasks' ``fallback_url``);
@@ -50,6 +50,10 @@ STATIC = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/manifest.json": ("manifest.json", "application/manifest+json"),
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
+    "/ui/look.js": ("ui/look.js", "text/javascript; charset=utf-8"),
+    "/look.css": ("look.css", "text/css; charset=utf-8"),
+    "/look.json": ("look.json", "application/json; charset=utf-8"),
+    "/fonts/sora-700.woff2": ("fonts/sora-700.woff2", "font/woff2"),
 }
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
 MAX_BODY = 1 << 20

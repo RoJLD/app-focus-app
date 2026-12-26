@@ -4,10 +4,12 @@ loopback guard, the snapshot kept on disk."""
 
 import http.client
 import json
+import re
 import shutil
 import sys
 import threading
 import time
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -238,6 +240,26 @@ def test_the_pwa_is_served_and_reads_the_connector_not_a_seed(running):
     assert status == 404
     status, _ = call(running["port"], "POST", "/api/nope", {})
     assert status == 404
+
+
+def test_the_page_wears_its_look_and_every_file_of_it_is_served(running):
+    port = running["port"]
+    _, html = call(port, "GET", "/")
+    _, css = call(port, "GET", "/look.css")
+    _, listed = call(port, "GET", "/look.json")
+    _, worker = call(port, "GET", "/sw.js")
+    listed = listed if isinstance(listed, dict) else json.loads(listed)
+    # the script first (the first paint has its colours), then the colours, then the page's own styles
+    assert html.index('src="./ui/look.js" data-look="focus"') < html.index('href="./look.css"') < html.index("<style>")
+    assert listed["kind"] == "hubui.look/v1" and listed["id"] == "focus"
+    for palette in listed["palettes"]:
+        assert f'[data-palette="{palette["id"]}"]' in css
+    used, given = set(re.findall(r"var\((--ui-[a-z-]+)", html)), set(re.findall(r"(--ui-[a-z-]+):", css))
+    assert used and used <= given
+    for path in ("/ui/look.js", "/look.css", "/look.json", "/fonts/sora-700.woff2"):
+        assert f'".{path}"' in worker                       # kept for a page opened offline
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}") as answer:
+            assert answer.status == 200 and answer.read()
 
 
 def test_a_port_already_served_is_refused(running):

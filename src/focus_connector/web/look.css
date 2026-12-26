@@ -1,0 +1,25 @@
+/* Focus' look, « Lavande »: a very pale, restful violet, plain violet buttons.
+   Its colours are written here and nowhere else, under the hub kit's names, each by day then by night.
+   The titles' face, Sora, is kept beside the app: nothing is asked of the network. */
+@font-face {
+  font-family: "Sora";
+  src: url("./fonts/sora-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+:root, [data-palette="lavande"] {
+  --ui-font-title: "Sora", system-ui, sans-serif;
+  --ui-bg: light-dark(#ffffff, #100f17);
+  --ui-panel: light-dark(#f4f3fc, #1e1d26);
+  --ui-ink: light-dark(#1f1d2c, #eeedfa);
+  --ui-mute: light-dark(#5a5968, #b7b6c2);
+  --ui-line: light-dark(#dad9e7, #3a3943);
+  --ui-rule: light-dark(#8e8ca1, #74737e);
+  --ui-accent: light-dark(#4c35b5, #beb1ff);
+  --ui-on-accent: light-dark(#ffffff, #100f17);
+  --ui-bar: light-dark(#b9b2f8, #4a3f8c);
+  --ui-bar-deep: light-dark(#d5d0fd, #342b68);
+  --ui-on-bar: light-dark(#1c1440, #f3f0ff);
+  --ui-primary: light-dark(#4c35b5, #c3b7ff);
+  --ui-on-primary: light-dark(#ffffff, #1a1140);
+}

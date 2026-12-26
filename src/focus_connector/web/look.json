@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "kind": "hubui.look/v1",
+  "id": "focus",
+  "name": "Focus",
+  "palettes": [{ "id": "lavande", "name": "Lavande" }]
+}
