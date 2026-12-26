@@ -2,8 +2,8 @@
 // Service Worker PWA (cache statique + repli hors ligne). Les appels au connecteur (./api/…) ne passent
 // jamais par le cache : hors ligne, la page garde ses tâches et sa file d'envoi dans IndexedDB.
 
-const CACHE_NAME = "focus-v1-cache-v1.3";
-const STATIC_ASSETS = ["./", "./manifest.json"];
+const CACHE_NAME = "focus-v1-cache-v1.4";
+const STATIC_ASSETS = ["./", "./manifest.json", "./ui/look.js", "./look.css", "./look.json", "./fonts/sora-700.woff2"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
