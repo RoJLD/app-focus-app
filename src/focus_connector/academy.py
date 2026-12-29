@@ -7,8 +7,9 @@ Academy has a realisation of its own, the deck file below *is* the Academy: the 
 module, and the app never schedules; it only shows the cards it is served and sends back a rating per card
 (``card_results`` of the ``SessionOutcomeEvent``). A deck and its scheduler move together.
 
-**The cards' source** is read only: a workbook of multiple-choice questions (:mod:`.xlsx`), re-read when its file
-changes. Nothing ever writes it.
+**The cards' source** is read only, re-read when it changes on disk, and never written: a workbook of multiple-choice
+questions (``xlsx-mcq``, :mod:`.xlsx`), or the flashcards of one or more Academy courses (``academy-course``,
+:mod:`.courses`).
 
 **The deck file** (``<state>/academy/<deck_id>.json``, ``v`` 1, :data:`DECK_V`) holds the deck's settings and each
 reviewed card's schedule, keyed by card id; a card it does not hold is new. Every write is atomic (a temporary file,
@@ -45,7 +46,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import contracts, mapping, xlsx
+from . import contracts, courses, mapping, xlsx
 
 DECK_V = 1
 FOLDER = "academy"
@@ -57,7 +58,7 @@ SECONDS_PER_CARD = 45
 BASE_PRIORITY = 50
 DEADLINE_RAMP_DAYS = 25
 DECK_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
-SOURCE_KINDS = ("xlsx-mcq",)
+XLSX, COURSE = "xlsx-mcq", "academy-course"
 
 
 class DeckError(Exception):
@@ -94,7 +95,28 @@ def _whole(value, low: int) -> bool:
 # --- the deck file ---
 
 def _source_ok(src) -> bool:
-    return isinstance(src, dict) and src.get("kind") in SOURCE_KINDS and isinstance(src.get("path"), str)
+    if not isinstance(src, dict):
+        return False
+    if src.get("kind") == COURSE:
+        paths = src.get("paths")
+        return isinstance(paths, list) and bool(paths) and all(isinstance(p, str) for p in paths)
+    return src.get("kind") == XLSX and isinstance(src.get("path"), str)
+
+
+def source_key(src: dict) -> tuple:
+    """What changes when the source changes on disk (OSError when it is gone)."""
+    if src["kind"] == COURSE:
+        return courses.key(src["paths"])
+    st = Path(src["path"]).stat()
+    return (src["path"], src.get("sheet"), st.st_mtime_ns, st.st_size)
+
+
+def read_source(src: dict) -> xlsx.Read:
+    """The source's cards, or SourceError saying why they cannot be read."""
+    try:
+        return courses.read(src["paths"]) if src["kind"] == COURSE else xlsx.read_mcq(Path(src["path"]), src.get("sheet"))
+    except (xlsx.WorkbookError, courses.CourseError) as exc:
+        raise SourceError(str(exc)) from exc
 
 
 # Each key of a deck and what it must be (an optional key may be absent; unknown keys are kept, never checked).
@@ -158,12 +180,15 @@ def save_deck(path: Path, data: dict) -> None:
     os.replace(tmp, path)
 
 
-def new_deck(deck_id: str, source_path: str, *, title: str = "", sheet: str | None = None,
+def new_deck(deck_id: str, source_path: str = "", *, courses_at: list[str] | None = None, title: str = "", sheet: str | None = None,
              deadline_iso: str | None = None, new_per_day: int = NEW_PER_DAY,
              session_cards: int = SESSION_CARDS) -> dict:
+    """A deck on the workbook ``source_path``, or on the courses at ``courses_at``."""
+    source = ({"kind": COURSE, "paths": [str(p) for p in courses_at]} if courses_at
+              else {"kind": XLSX, "path": str(source_path), "sheet": sheet})
     data = {
         "v": DECK_V, "deck_id": deck_id, "title": title or deck_id.upper(),
-        "source": {"kind": "xlsx-mcq", "path": str(source_path), "sheet": sheet},
+        "source": source,
         "deadline_iso": deadline_iso, "new_per_day": new_per_day, "session_cards": session_cards,
         "cards": {}, "applied": {},
     }
@@ -287,11 +312,10 @@ class Deck:
         if self.data is None:
             return changed
         src = self.data["source"]
-        path = Path(src["path"])
         try:
-            skey = (str(path), src.get("sheet"), *self._key(path))
+            skey = source_key(src)
         except OSError as exc:
-            err = f"{path}: {exc.strerror or exc}"
+            err = f"{exc.filename or src.get('path')}: {exc.strerror or exc}"
             changed = changed or err != self.source_error
             self.source_error = err
             return changed   # the cards last read stay served
@@ -301,8 +325,8 @@ class Deck:
             return changed
         changed = True
         try:
-            read = xlsx.read_mcq(path, src.get("sheet"))
-        except xlsx.WorkbookError as exc:
+            read = read_source(src)
+        except SourceError as exc:
             self.source_error = str(exc)   # the cards last read, if any, stay served
             return changed
         self._source, self.source_error = _Source(skey, read.cards, read.skipped), None

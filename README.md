@@ -29,6 +29,18 @@ in `theatre.json`, in that same folder, then restart the connector; without the 
 {"v": 1, "troupe": "my-troupe-app", "notebook": "my-notebook-app"}
 ```
 
+## Revision cards
+
+A deck is one task a day: the cards due, then a few new ones. Its cards come from a workbook, or from the courses of
+[Academy](https://github.com/RoJLD/academy), read in a clone of that repository:
+
+```bash
+focus-connector deck add interviews --course ../academy/content/probabilites --course ../academy/content/statistiques --new-per-day 5
+focus-connector deck check
+```
+
+The courses are only read. A card added to a course joins the deck as a new card; the others keep their schedule.
+
 ## What comes from the app kit
 
 The page's day and night and its palette are [app-kit](https://github.com/RoJLD/app-kit)'s: `web/ui/look.js` is its file, and
