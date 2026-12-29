@@ -7,8 +7,8 @@
     focus-connector devices [revoke ID] [--json] [--state DIR]
     focus-connector check [--brain CMD] [--root DIR]
     focus-connector tasks [--brain CMD] [--root DIR] [--json]
-    focus-connector deck add ID --xlsx FILE [--sheet S] [--title T] [--deadline YYYY-MM-DD] [--new-per-day N]
-                                            [--session-cards N] [--state DIR]
+    focus-connector deck add ID (--xlsx FILE [--sheet S] | --course DIR [--course DIR ...]) [--title T]
+                                [--deadline YYYY-MM-DD] [--new-per-day N] [--session-cards N] [--state DIR]
     focus-connector deck set ID [--title T] [--deadline D] [--new-per-day N] [--session-cards N] [--state DIR]
     focus-connector deck check [ID] [--json] [--state DIR]
     focus-connector deck due [ID] [--json] [--state DIR]
@@ -45,7 +45,7 @@ import shlex
 import sys
 from pathlib import Path
 
-from . import __version__, academy, access, connector, engine, lease, mapping, xlsx
+from . import __version__, academy, access, connector, engine, lease, mapping
 from .bus import Bus
 
 EXIT_FAIL, EXIT_TOO_OLD = 1, 3
@@ -248,19 +248,29 @@ def cmd_deck_add(args) -> int:
         print(f"focus-connector: {path} (or its .bak) exists: a deck is never replaced; `deck set` changes its "
               "settings", file=sys.stderr)
         return EXIT_FAIL
+    if args.course and args.sheet:
+        print("focus-connector: --sheet goes with --xlsx", file=sys.stderr)
+        return EXIT_FAIL
+    if args.course:
+        # the same folder given twice would give each of its cards twice
+        data = academy.new_deck(args.deck_id, courses_at=list(dict.fromkeys(str(Path(c).resolve()) for c in args.course)))
+    else:
+        data = academy.new_deck(args.deck_id, str(Path(args.xlsx).resolve()), sheet=args.sheet)
     try:
-        read = xlsx.read_mcq(args.xlsx, args.sheet)
-    except xlsx.WorkbookError as exc:
+        read = academy.read_source(data["source"])
+    except academy.SourceError as exc:
         print(f"focus-connector: {exc}", file=sys.stderr)
         return EXIT_FAIL
-    data = academy.new_deck(args.deck_id, str(Path(args.xlsx).resolve()), sheet=read.sheet)
+    if args.xlsx:
+        data["source"]["sheet"] = read.sheet
     error = _deck_settings(args, data)
     if error:
         print(f"focus-connector: {error}", file=sys.stderr)
         return EXIT_FAIL
     academy.save_deck(path, data)
     skipped = ", ".join(f"{n} {why}" for why, n in read.skipped.items()) or "none"
-    print(f"deck {args.deck_id}: {len(read.cards)} card(s) from sheet {read.sheet!r} (skipped: {skipped}); {path}")
+    origin = f"{len(data['source']['paths'])} course(s)" if args.course else f"sheet {read.sheet!r}"
+    print(f"deck {args.deck_id}: {len(read.cards)} card(s) from {origin} (skipped: {skipped}); {path}")
     return 0
 
 
@@ -391,7 +401,7 @@ def parser() -> argparse.ArgumentParser:
     t.add_argument("--json", action="store_true", help="the CanonicalFocusTask list as JSON")
     t.set_defaults(func=cmd_tasks)
 
-    d = sub.add_parser("deck", help="the Academy's decks: revision cards read from a workbook, scheduled here")
+    d = sub.add_parser("deck", help="the Academy's decks: revision cards read from a workbook or from courses, scheduled here")
     dsub = d.add_subparsers(dest="deck_cmd", required=True)
 
     def state(sp):
@@ -406,10 +416,14 @@ def parser() -> argparse.ArgumentParser:
         sp.add_argument("--session-cards", type=int, default=None,
                         help=f"cards shown in one session at most (default {academy.SESSION_CARDS})")
 
-    da = dsub.add_parser("add", help="a new deck on a workbook of multiple-choice questions (read only)")
+    da = dsub.add_parser("add", help="a new deck on a workbook of multiple-choice questions, or on Academy courses (read only)")
     da.add_argument("deck_id")
-    da.add_argument("--xlsx", required=True, help="the workbook: one question a row, id in A, question in B, "
-                                                  "choices in C-E, the right one filled light green")
+    origin = da.add_mutually_exclusive_group(required=True)
+    origin.add_argument("--xlsx", help="the workbook: one question a row, id in A, question in B, "
+                                       "choices in C-E, the right one filled light green")
+    origin.add_argument("--course", action="append", metavar="DIR",
+                        help="a course's folder in the Academy's content/ (its flashcards); repeat it for a deck on "
+                             "several courses")
     da.add_argument("--sheet", default=None, help="the sheet (default: the first)")
     state(da)
     settings(da)
