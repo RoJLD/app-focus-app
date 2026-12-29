@@ -1,0 +1,72 @@
+{
+  "v": 0,
+  "id": "appairer",
+  "app": "focus",
+  "name": "Appairer cet appareil",
+  "for": [
+    "le propriétaire du PC, sur son téléphone"
+  ],
+  "question": "Comment ouvrir Focus sur mon téléphone ?",
+  "status": "ok",
+  "describes": "target",
+  "page": {
+    "v": 1,
+    "title": "Appairer cet appareil",
+    "about": "Comment ouvrir Focus sur mon téléphone ?",
+    "wireframe": true,
+    "panels": {
+      "code": {
+        "kind": "form",
+        "title": "Appairer cet appareil",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "Code d’appairage"
+            },
+            "nom": {
+              "type": "string",
+              "title": "Nom de l’appareil"
+            }
+          }
+        },
+        "order": 0
+      }
+    },
+    "actions": []
+  },
+  "acts": {
+    "code": {
+      "calls": [
+        "POST /api/pair"
+      ],
+      "leads_to": "focus.session",
+      "saves": {
+        "#pairForm": {
+          "#pairCode": "code.code",
+          "#pairName": "code.nom"
+        }
+      }
+    }
+  },
+  "loads": [
+    "GET /api/me"
+  ],
+  "states": [
+    "à appairer",
+    "appareil retiré",
+    "code vide",
+    "code refusé",
+    "serveur injoignable"
+  ],
+  "exists": true,
+  "viewports": [
+    "phone",
+    "computer"
+  ],
+  "open": {
+    "address": "/",
+    "when": "un téléphone pas encore appairé"
+  }
+}

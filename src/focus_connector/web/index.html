@@ -566,8 +566,11 @@
       seenRevision: null,         // la révision vue quand la session locale a été ouverte
       leaseNote: "",
       selectedTaskId: null,
-      session: { segmentStartedAtMs: null, cardIndex: 0, cardResults: [] },
+      session: { segmentStartedAtMs: null, ratedCards: [], cardResults: [] },
       cardShownAtMs: Date.now(),
+      former: [],                 // les sessions quittées ici, tant que le serveur n'a pas répondu
+      shownCard: null,            // la carte dont la réponse est affichée
+      rewardToDrop: null,         // la récompense dont « × » attend sa confirmation
       tasks: [],
       tasksUpdatedAtMs: 0,
       sourceNote: "",
@@ -763,7 +766,7 @@
     // et le bail est libre. Il ne compte qu'une fois chaque instant, pour l'appareil qui tenait le bail (RISK-03).
 
     function persistLease() {
-      store.set("lease", { lease: state.lease, local: state.leaseLocal, pending: state.pending, seen: state.seenRevision });
+      store.set("lease", { lease: state.lease, local: state.leaseLocal, pending: state.pending, seen: state.seenRevision, former: state.former });
       store.set("session", state.session);
     }
 
@@ -786,7 +789,7 @@
       const wasMine = !!l && isHeldLocally() && l.state !== "completed" && !state.leaseLocal;
       const stillMine = !!srv && !!l && srv.session_id === l.session_id && srv.holder_device_id === state.deviceId;
       if (wasMine && !stillMine) {
-        if (state.session.segmentStartedAtMs) emitSegment("paused");
+        if (state.session.segmentStartedAtMs || state.session.cardResults.length) emitSegment("paused");
         state.pending = null;
         clearTimeout(endNotificationTimer);
         state.leaseNote = srv ? `Session reprise par « ${srv.holder_device_id} » (rev #${srv.revision}).` : "";
@@ -807,36 +810,63 @@
     async function syncLease() {
       if (syncing || state.isOffline || !state.paired) return;
       syncing = true;
+      // Une autre session a pu s'ouvrir ici pendant l'appel (une autre tâche touchée) : la réponse parle de l'ancienne.
+      let replaced = false, newer = false;
+      const stale = l => (replaced = !state.lease || state.lease.session_id !== l.session_id);
+      // Le serveur en est resté à un état d'avant (un geste fait pendant l'appel, une réponse perdue) : celui d'ici part ensuite.
+      const keepOurs = srv => {
+        const l = state.lease, ours = { state: l.state, ends_at_ms: l.ends_at_ms, remaining_sec_when_paused: l.remaining_sec_when_paused };
+        newer = !!srv && srv.session_id === l.session_id && srv.holder_device_id === state.deviceId && srv.state !== "completed"
+          && Object.keys(ours).some(k => (ours[k] ?? null) !== (srv[k] ?? null));
+        if (newer) state.pending = ours;
+      };
       try {
         if (state.leaseLocal) {
           const l = state.lease;
           if (l.state === "completed") {           // terminée hors ligne : ses segments suffisent, le bail reste au serveur
-            state.leaseLocal = false;
             const { status, body } = await leaseCall("/lease");
-            if (status === 200) adopt(body.lease);
+            if (stale(l) || status !== 200) return;
+            state.leaseLocal = false;              // seulement une fois lu : sans réponse, la fin reste à dire
+            keepOurs(body.lease);
+            adopt(body.lease);
+            // Une session d'avant, quittée ici (en pause ou finie) sans avoir pu le dire au serveur : on le lui dit.
+            const left = state.former.find(f => state.lease && f.session_id === state.lease.session_id);
+            state.former = [];
+            if (left && isHeldLocally() && state.lease.state !== "completed") {
+              state.pending = left.last;
+              Object.assign(state.lease, left.last);
+              scheduleEndNotification();             // la fin que le serveur connaissait ne sonne plus
+              newer = true;
+            }
+            persistLease();
             return;
           }
           const { status, body } = await leaseCall("/lease/claim", {
             device_id: state.deviceId, session_id: l.session_id, task_id: l.task_id, state: l.state,
             ends_at_ms: l.ends_at_ms, remaining_sec_when_paused: l.remaining_sec_when_paused, revision: state.seenRevision
           });
+          if (stale(l)) return;
           if (status === 200 || status === 409) {
             state.leaseLocal = false;
+            state.former = [];
             if (status === 409) state.leaseNote = `Session refusée : ${body.message || body.conflict}.`;
+            else keepOurs(body.lease);
             adopt(body.lease);
           } else if (status === 422) {
             state.leaseLocal = false;
             const again = await leaseCall("/lease");
+            if (stale(l)) return;
             adopt(again.body.lease);
           }
         } else if (state.pending && state.lease) {
           for (let attempt = 0; attempt < 2 && state.pending; attempt++) {
-            const l = state.lease;
+            const l = state.lease, sent = state.pending;
             const { status, body } = await leaseCall("/lease/update", {
-              device_id: state.deviceId, session_id: l.session_id, revision: l.revision, ...state.pending
+              device_id: state.deviceId, session_id: l.session_id, revision: l.revision, ...sent
             });
+            if (stale(l)) return;
             if (status === 200) {
-              state.pending = null;
+              if (state.pending === sent) state.pending = null;   // sinon un changement plus récent reste à envoyer
               adopt(body.lease);
             } else if (status === 409) {
               const srv = body.lease;
@@ -854,16 +884,19 @@
       } finally {
         syncing = false;
         renderAll();
+        if (replaced || newer) syncLease();
       }
     }
 
     async function refreshLease() {
       if (state.isOffline || !state.paired) return;
       try {
+        const l = state.lease, revision = l && l.revision;
         const { status, body } = await leaseCall("/lease");
         if (status !== 200) return;
         if (state.leaseLocal || state.pending) syncLease();
-        else adopt(body.lease);
+        // Le bail a changé ici pendant l'appel (une autre tâche touchée) : cette réponse date d'avant.
+        else if (state.lease === l && (!l || l.revision === revision)) adopt(body.lease);
       } catch (e) { renderAll(); }
     }
 
@@ -878,6 +911,7 @@
         const { status, body } = await leaseCall("/lease/heartbeat", {
           device_id: state.deviceId, session_id: l.session_id, revision: l.revision
         });
+        if (!state.lease || state.lease.session_id !== l.session_id) return;   // une autre session s'est ouverte ici
         if (status === 200) { l.expires_at_ms = body.lease.expires_at_ms; persistLease(); }
         else if (status === 409) adopt(body.lease);
       } catch (e) { /* hors ligne : le minuteur continue ici */ }
@@ -924,6 +958,10 @@
       const t = now();
       const rem = (minutes || task.estimated_min) * 60;
       state.seenRevision = state.lease ? state.lease.revision : null;
+      if (isHeldLocally()) {
+        const { session_id, state: at, ends_at_ms, remaining_sec_when_paused } = state.lease;
+        state.former = [...state.former, { session_id, last: { state: at, ends_at_ms, remaining_sec_when_paused } }].slice(-20);
+      }
       state.lease = {
         schema_version: SCHEMA_VERSION,
         session_id: uuidv7(),
@@ -938,7 +976,7 @@
       state.leaseLocal = true;
       state.pending = null;
       state.leaseNote = "";
-      state.session = { segmentStartedAtMs: running ? t : null, cardIndex: 0, cardResults: [] };
+      state.session = { segmentStartedAtMs: running ? t : null, ratedCards: [], cardResults: [] };
       state.cardShownAtMs = Date.now();
       persistLease();
       scheduleEndNotification();
@@ -961,6 +999,7 @@
       state.selectedTaskId = taskId;
       if (l && isHeldLocally() && l.state !== "completed" && l.task_id !== taskId) {
         if (l.state === "running") pauseSession();
+        else if (state.session.cardResults.length) emitSegment("paused");   // notées pendant la pause : elles partent avec leur tâche
         newSession(getTask(taskId), false);
         return;
       }
@@ -1001,12 +1040,13 @@
       const rem = remainingSec();
       changeState({ state: "completed", ends_at_ms: null, remaining_sec_when_paused: rem });
       clearTimeout(endNotificationTimer);
+      const { session_id, task_id } = state.lease;   // le bail peut changer pendant l'envoi
       const event = await emitSegment(outcome);
-      const task = getTask(state.lease.task_id);
+      const task = getTask(task_id);
       if (outcome === "completed" && task) {
         notify("Session terminée", `${task.title}${event ? ` (${event.actual_min} min)` : ""}`);
       }
-      if (outcome === "completed") startBreak(state.lease.session_id);
+      if (outcome === "completed") startBreak(session_id);
       finalizing = false;
       renderAll();
     }
@@ -1150,7 +1190,7 @@
           state.pending = null;
           state.lease = body.lease;
           state.leaseNote = "";
-          state.session = { segmentStartedAtMs: body.lease.state === "running" ? now() : null, cardIndex: 0, cardResults: [] };
+          state.session = { segmentStartedAtMs: body.lease.state === "running" ? now() : null, ratedCards: [], cardResults: [] };
           state.cardShownAtMs = Date.now();
           persistLease();
           scheduleEndNotification();
@@ -1276,7 +1316,23 @@
       renderRewards();
     }
 
+    // « × » demande confirmation : un second appui, dans les cinq secondes, supprime.
+    let dropRewardTimer = null;
+    let rewardAskedAt = 0;
     function removeReward(rewardId) {
+      if (state.rewardToDrop !== rewardId) {
+        clearTimeout(dropRewardTimer);
+        state.rewardToDrop = rewardId;
+        rewardAskedAt = Date.now();
+        dropRewardTimer = setTimeout(() => { state.rewardToDrop = null; renderRewards(); }, 5000);
+        renderRewards();
+        const again = document.querySelector("[data-drop-reward]");
+        if (again) again.focus();
+        return;
+      }
+      if (Date.now() - rewardAskedAt < 400) return;   // un double-clic sur « × » n'est pas une réponse
+      clearTimeout(dropRewardTimer);
+      state.rewardToDrop = null;
       state.rewards = state.rewards.filter(r => r.id !== rewardId);
       store.set("rewards", state.rewards);
       renderRewards();
@@ -1410,6 +1466,23 @@
       $("leaseRevisionBadge").textContent = state.leaseLocal ? "Bail local (à synchroniser)" : `Bail rev #${l ? l.revision : 0}`;
     }
 
+    // Les cartes de la tâche : celles que cette session a notées, et la suite. Par leur nom et non par leur rang : une
+    // fois ses notes parties, la tâche revient sans les cartes notées.
+    function deckOf(task) {
+      const mine = state.lease && state.lease.task_id === task.task_id;
+      const rated = (mine && state.session.ratedCards) || [];
+      return { rated, left: task.academy_deck.cards.filter(c => !rated.includes(c.card_id)) };
+    }
+
+    function shownCardKey(card) {
+      return `${state.lease ? state.lease.session_id : ""} ${card.card_id}`;
+    }
+
+    // Une note part avec un segment de la session : sans session en cours (ou en pause) ici, elle ne partirait jamais.
+    function canRateCards() {
+      return isHeldLocally() && state.lease.state !== "completed";
+    }
+
     function renderAcademy() {
       const task = activeTask();
       const panel = $("academyPanel");
@@ -1418,23 +1491,25 @@
         return;
       }
       panel.classList.remove("hidden");
-      const cards = task.academy_deck.cards;
-      const current = cards[state.session.cardIndex];
-      const held = isHeldLocally();
+      const { rated, left } = deckOf(task);
+      const current = left[0], total = rated.length + left.length;
+      const held = canRateCards();
       if (!current) {
-        $("cardProgressBadge").textContent = `Terminé (${cards.length}/${cards.length})`;
+        $("cardProgressBadge").textContent = `Terminé (${total}/${total})`;
         $("cardPrompt").textContent = "Toutes les cartes dues de cette session ont été révisées.";
         $("cardHint").textContent = "Les résultats partiront vers l'Academy à la fin ou à la pause de la session.";
         $("cardAnswerBox").classList.add("hidden");
         $("revealAnswerBtn").classList.add("hidden");
         return;
       }
-      $("cardProgressBadge").textContent = `Carte ${state.session.cardIndex + 1} / ${cards.length}`;
+      $("cardProgressBadge").textContent = `Carte ${rated.length + 1} / ${total}`;
       $("cardPrompt").textContent = current.prompt;
-      $("cardHint").textContent = current.hint ? `Indice : ${current.hint}` : "";
+      $("cardHint").textContent = !held ? `${liveElsewhere() ? "Reprends la session ici" : "Démarre une session"} pour noter cette carte.` : current.hint ? `Indice : ${current.hint}` : "";
       $("cardAnswer").textContent = current.answer;
-      $("cardAnswerBox").classList.add("hidden");
-      $("revealAnswerBtn").classList.remove("hidden");
+      // Le bail se redessine toutes les quelques secondes : une réponse affichée le reste jusqu'à la carte suivante.
+      const shown = held && state.shownCard === shownCardKey(current);
+      $("cardAnswerBox").classList.toggle("hidden", !shown);
+      $("revealAnswerBtn").classList.toggle("hidden", shown);
       $("revealAnswerBtn").disabled = !held;
       document.querySelectorAll("[data-rating]").forEach(b => { b.disabled = !held; });
     }
@@ -1466,7 +1541,9 @@
           el("span", { text: `${r.label} · ${r.cost} pts` }),
           el("span", { className: "actions" }, [
             redeemBtn,
-            el("button", { type: "button", "aria-label": `Supprimer ${r.label}`, onclick: () => removeReward(r.id), text: "×" })
+            state.rewardToDrop === r.id
+              ? el("button", { type: "button", className: "danger", "data-drop-reward": "", onclick: () => removeReward(r.id), text: "Supprimer ?" })
+              : el("button", { type: "button", "aria-label": `Supprimer ${r.label}`, onclick: () => removeReward(r.id), text: "×" })
           ])
         ]));
       });
@@ -1565,22 +1642,25 @@
     $("newSessionBtn").addEventListener("click", () => startSession());
 
     $("revealAnswerBtn").addEventListener("click", () => {
-      $("cardAnswerBox").classList.remove("hidden");
-      $("revealAnswerBtn").classList.add("hidden");
+      const task = activeTask();
+      const card = task && task.academy_deck && deckOf(task).left[0];
+      if (!card) return;
+      state.shownCard = shownCardKey(card);
+      renderAcademy();
     });
 
     document.querySelectorAll("[data-rating]").forEach(btn => {
       btn.addEventListener("click", () => {
         const task = activeTask();
-        if (!task || !task.academy_deck || !isHeldLocally()) return;
-        const card = task.academy_deck.cards[state.session.cardIndex];
+        if (!task || !task.academy_deck || !canRateCards()) return;
+        const card = deckOf(task).left[0];
         if (!card) return;
         state.session.cardResults.push({
           card_id: card.card_id,
           rating: Number(btn.dataset.rating),
           response_ms: Date.now() - state.cardShownAtMs
         });
-        state.session.cardIndex += 1;
+        state.session.ratedCards = [...deckOf(task).rated, card.card_id];
         state.cardShownAtMs = Date.now();
         store.set("session", state.session);
         renderAcademy();
@@ -1691,8 +1771,11 @@
         state.lease = lease.lease;
         state.leaseLocal = !!lease.local;
         state.pending = lease.pending || null;
+        state.former = lease.former || [];
         state.seenRevision = lease.seen === undefined ? null : lease.seen;
         if (session) state.session = session;
+        // Une session gardée par une version d'avant : ses notes encore là disent les cartes déjà vues.
+        if (!state.session.ratedCards) state.session.ratedCards = state.session.cardResults.map(c => c.card_id);
       }
       $("storageNote").textContent = store.isPersistent()
         ? "Données enregistrées sur cet appareil (IndexedDB) : la file d'envoi, les points et la session survivent à un rechargement."

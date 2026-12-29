@@ -25,6 +25,12 @@ in `theatre.json`, in that same folder, then restart the connector; without the 
 {"v": 1, "troupe": "my-troupe-app", "notebook": "my-notebook-app"}
 ```
 
+## The screens, as files
+
+`screens/` describes each screen: whom it is for, its question, its buttons, what each one saves and its states. The
+page does not read these files; `tests/test_screens.py` fails when a button or a field of the
+page's HTML has no sheet.
+
 The code's comments cite an internal specification (`SPEC §…`, `ADR`, `wi-…`) that is not part of this repository.
 
 ## License
