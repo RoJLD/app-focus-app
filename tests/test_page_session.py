@@ -16,9 +16,9 @@ FAKES = """
 const state = { deviceId: "pc", paired: true, isOffline: false, pending: null, leaseLocal: false, seenRevision: null,
   lease: null, rewards: [], rewardToDrop: null };
 const calls = [], stored = {};
-let answer;                                   // answers the call in flight
-const leaseCall = (path, body) => { calls.push([path, body && body.session_id]); return new Promise(r => { answer = r; }); };
-const adopt = lease => { if (state.pending) state.lease.revision = lease.revision; else state.lease = lease; };
+let answer, fail;                             // ends the call in flight
+const leaseCall = (path, body) => { calls.push([path, body && body.session_id]); return new Promise((r, no) => { answer = r; fail = no; }); };
+let adopt = lease => { if (state.pending) state.lease.revision = lease.revision; else state.lease = lease; };
 const renderAll = () => {}, renderRewards = () => {};
 const store = { set: (k, v) => { stored[k] = v; } };
 const document = { querySelector: () => null };
@@ -32,14 +32,15 @@ def function(name):
 
 
 def run(names, script, before=""):
-    code = "\n".join([FAKES, before, *map(function, names), f"(async () => {{{script}}})();"])
+    fakes = FAKES if "adopt" not in names else re.sub(r"^let adopt = .*\n", "", FAKES, flags=re.M)
+    code = "\n".join([fakes, before, *map(function, names), f"(async () => {{{script}}})();"])
     done = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=30)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
 
 
 def test_another_task_opened_during_the_pause_s_call_stays_the_one_shown():
-    out = run(["syncLease"], """
+    out = run(["isHeldLocally", "syncLease"], """
       state.lease = own("a"); state.pending = { state: "paused" };
       syncLease();
       state.lease = own("b", { state: "paused" }); state.leaseLocal = true; state.pending = null;   // another task
@@ -55,7 +56,7 @@ def test_another_task_opened_during_the_pause_s_call_stays_the_one_shown():
 
 
 def test_a_newer_change_made_during_the_call_is_sent_too():
-    out = run(["syncLease"], """
+    out = run(["isHeldLocally", "syncLease"], """
       state.lease = own("a"); state.pending = { state: "paused" };
       syncLease();
       state.pending = { state: "running" };
@@ -78,7 +79,7 @@ def test_a_card_is_rated_in_a_session_only():
 
 
 def test_a_pause_made_while_the_session_is_claimed_is_kept_and_sent():
-    out = run(["syncLease"], """
+    out = run(["isHeldLocally", "syncLease"], """
       state.lease = own("a", { ends_at_ms: 9000, remaining_sec_when_paused: null }); state.leaseLocal = true;
       syncLease();
       Object.assign(state.lease, { state: "paused", ends_at_ms: null, remaining_sec_when_paused: 60 });   // « Pause »
@@ -109,8 +110,8 @@ def test_a_state_the_server_missed_is_sent_after_a_lost_answer():
     paused = '{ state: "paused", ends_at_ms: null, remaining_sec_when_paused: 60 }'
     done = '{ state: "completed", ends_at_ms: null, remaining_sec_when_paused: 0 }'
     before = "let syncing = false;"
-    assert run(["syncLease"], script.replace("LOCAL", paused), before) == ["paused", ["/lease/claim", "/lease/update"], None]
-    assert run(["syncLease"], script.replace("LOCAL", done), before) == ["completed", ["/lease", "/lease/update"], None]
+    assert run(["isHeldLocally", "syncLease"], script.replace("LOCAL", paused), before) == ["paused", ["/lease/claim", "/lease/update"], None]
+    assert run(["isHeldLocally", "syncLease"], script.replace("LOCAL", done), before) == ["completed", ["/lease", "/lease/update"], None]
 
 
 def test_a_card_rated_in_a_pause_leaves_with_its_task():
@@ -244,3 +245,44 @@ def test_the_question_before_deleting_a_reward_goes_after_five_seconds():
       later[0]();
       console.log(JSON.stringify([asked, later[1], state.rewardToDrop, state.rewards.length]));
     """, "let dropRewardTimer = null, rewardAskedAt = 0;") == ["x", 5000, None, 1]
+
+
+def test_an_end_pressed_without_network_is_said_once_the_network_is_back():
+    assert run(["isHeldLocally", "syncLease"], """
+      state.lease = own("a", { state: "completed", ends_at_ms: null, remaining_sec_when_paused: 0 }); state.leaseLocal = true;
+      syncLease();
+      fail(new Error("no network"));
+      await settle(); await settle();
+      const waits = state.leaseLocal;
+      syncLease();
+      answer({ status: 200, body: { lease: own("a", { ends_at_ms: 9000, revision: 2 }) } });
+      await settle(); await settle();
+      console.log(JSON.stringify([waits, state.lease.state, state.pending.state, calls.map(c => c[0])]));
+      process.exit(0);
+    """, "let syncing = false;") == [True, "completed", "completed", ["/lease", "/lease", "/lease/update"]]
+
+
+def test_the_session_before_the_one_ended_offline_comes_back_paused():
+    assert run(["isHeldLocally", "syncLease"], """
+      state.lease = own("b", { state: "completed" }); state.leaseLocal = true;
+      syncLease();
+      answer({ status: 200, body: { lease: own("a", { ends_at_ms: 9000 }) } });
+      await settle(); await settle();
+      console.log(JSON.stringify([state.lease.session_id, state.lease.state, calls]));
+      process.exit(0);
+    """, """let syncing = false;
+      const pauseSession = () => { state.lease.state = "paused"; state.pending = { state: "paused" }; };
+    """) == ["a", "paused", [["/lease", None], ["/lease/update", "a"]]]
+
+
+def test_ratings_made_in_a_pause_leave_when_another_device_takes_over():
+    script = """
+      const sent = [];
+      emitSegment = outcome => sent.push([outcome, state.lease.holder_device_id]);
+      state.lease = own("a", { state: "paused" });
+      state.session = { segmentStartedAtMs: null, cardResults: [{ card_id: "c1" }] };
+      adopt(own("a", { state: "paused", holder_device_id: "phone", revision: 2 }));
+      console.log(JSON.stringify([sent, state.lease.holder_device_id]));
+    """
+    before = "let emitSegment, endNotificationTimer; const persistLease = () => {}, scheduleEndNotification = () => {};"
+    assert run(["isHeldLocally", "adopt"], script, before) == [[["paused", "pc"]], "phone"]

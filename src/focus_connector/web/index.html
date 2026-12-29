@@ -823,10 +823,16 @@
         if (state.leaseLocal) {
           const l = state.lease;
           if (l.state === "completed") {           // terminée hors ligne : ses segments suffisent, le bail reste au serveur
-            state.leaseLocal = false;
             const { status, body } = await leaseCall("/lease");
-            if (stale(l)) return;
-            if (status === 200) { keepOurs(body.lease); adopt(body.lease); }
+            if (stale(l) || status !== 200) return;
+            state.leaseLocal = false;              // seulement une fois lu : sans réponse, la fin reste à dire
+            keepOurs(body.lease);
+            adopt(body.lease);
+            // La session d'avant, que celle-ci avait mise en pause sans pouvoir le dire au serveur.
+            if (state.lease && state.lease.session_id !== l.session_id && state.lease.state === "running" && isHeldLocally()) {
+              pauseSession();
+              newer = true;
+            }
             return;
           }
           const { status, body } = await leaseCall("/lease/claim", {
@@ -1755,6 +1761,8 @@
         state.pending = lease.pending || null;
         state.seenRevision = lease.seen === undefined ? null : lease.seen;
         if (session) state.session = session;
+        // Une session gardée par une version d'avant : ses notes encore là disent les cartes déjà vues.
+        if (!state.session.ratedCards) state.session.ratedCards = state.session.cardResults.map(c => c.card_id);
       }
       $("storageNote").textContent = store.isPersistent()
         ? "Données enregistrées sur cet appareil (IndexedDB) : la file d'envoi, les points et la session survivent à un rechargement."
