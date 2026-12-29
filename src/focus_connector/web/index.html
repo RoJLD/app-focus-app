@@ -1194,7 +1194,7 @@
           state.pending = null;
           state.lease = body.lease;
           state.leaseNote = "";
-          forgetEnded();
+          $("energySelect").value = "3";           // le choix affiché valait pour une autre session
           state.session = { segmentStartedAtMs: body.lease.state === "running" ? now() : null, ratedCards: [], cardResults: [] };
           state.cardShownAtMs = Date.now();
           persistLease();
@@ -1218,6 +1218,7 @@
         persistLease();
         return null;
       }
+      const { ended } = state.session;             // l'énergie affichée est peut-être celle d'une session finie avant
       const event = {
         schema_version: SCHEMA_VERSION,
         event_id: uuidv7(),
@@ -1228,7 +1229,7 @@
         ended_at_ms: t,
         actual_min: Math.round(ms / 60000),
         outcome,
-        post_energy: Number($("energySelect").value),
+        post_energy: ended && ended.session_id !== state.lease.session_id ? 3 : Number($("energySelect").value),
         card_results: state.session.cardResults.splice(0)
       };
       state.outbox.push(event);

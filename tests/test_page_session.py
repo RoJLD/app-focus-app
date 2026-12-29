@@ -354,9 +354,11 @@ def test_the_energy_chosen_after_the_end_is_kept_whether_the_end_has_left_or_not
       choose("5"); choose("1");
       const after = queue();
       state.unsentEventIds.clear(); state.lease = own("other", { task_id: "u" }); choose("2");   // another lease was adopted
-      console.log(JSON.stringify([during, waiting, after, state.outbox.map(e => e.session_id + e.task_id), points]));
+      const whose = state.outbox.map(e => e.session_id + e.task_id);
+      state.session.cardResults = [{ card_id: "c" }]; emitSegment("paused");      // the other one's own segment
+      console.log(JSON.stringify([during, waiting, after, whose, points, queue().pop()[3]]));
       process.exit(0);
-    """, ENERGY) == [[], [["e1", "completed", 1, 4]], [["e1", "completed", 1, 4], ["e2", "paused", 0, 1]], ["st", "st", "st"], 1]
+    """, ENERGY) == [[], [["e1", "completed", 1, 4]], [["e1", "completed", 1, 4], ["e2", "paused", 0, 1]], ["st", "st", "st"], 2, 3]
 
 
 def test_an_event_being_sent_no_longer_changes():
