@@ -1,0 +1,359 @@
+{
+  "v": 0,
+  "id": "session",
+  "app": "focus",
+  "name": "La session",
+  "for": [
+    "chacun, pour se concentrer"
+  ],
+  "question": "Sur quoi je me concentre, et combien de temps ?",
+  "status": "ok",
+  "describes": "target",
+  "note": "Tout tient sur une page. Les cartes, la pause et l’appairage s’y affichent quand ils servent ; chacun a sa fiche.",
+  "page": {
+    "v": 1,
+    "title": "La session",
+    "about": "Sur quoi je me concentre, et combien de temps ?",
+    "wireframe": true,
+    "panels": {
+      "taches": {
+        "kind": "table",
+        "title": "Tâches",
+        "rows": {
+          "sample": [
+            {
+              "label": "Relire le contrat",
+              "detail": "25 min · score 72 · J-3"
+            },
+            {
+              "label": "Réviser les cartes de géographie",
+              "detail": "15 min · 12 cartes"
+            }
+          ]
+        },
+        "order": 0
+      },
+      "seance": {
+        "kind": "markdown",
+        "title": "Prochaine séance",
+        "piece": "text",
+        "text": "Répétition, La Pièce : aujourd’hui à 19 h 30.",
+        "order": 1
+      },
+      "seances-deplacees": {
+        "kind": "table",
+        "title": "Séance déplacée",
+        "rows": {
+          "sample": [
+            {
+              "label": "Répétition, La Pièce",
+              "detail": "demain à 18 h, avant : aujourd’hui à 19 h 30"
+            }
+          ]
+        },
+        "order": 3
+      },
+      "minuteur": {
+        "kind": "markdown",
+        "title": "Le minuteur",
+        "piece": "text",
+        "text": "25:00",
+        "order": 4
+      },
+      "energie": {
+        "kind": "form",
+        "title": "Énergie après la session",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "niveau": {
+              "type": "string",
+              "title": "Énergie après la session",
+              "enum": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5"
+              ]
+            }
+          }
+        },
+        "order": 7
+      },
+      "recompenses": {
+        "kind": "table",
+        "title": "Points et récompenses",
+        "rows": {
+          "sample": [
+            {
+              "label": "Pause café dehors",
+              "detail": "15 pts"
+            },
+            {
+              "label": "Épisode de série",
+              "detail": "40 pts"
+            }
+          ]
+        },
+        "order": 11
+      },
+      "nouvelle-recompense": {
+        "kind": "form",
+        "title": "Nouvelle récompense",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "nom": {
+              "type": "string",
+              "title": "Nom de la récompense"
+            },
+            "cout": {
+              "type": "string",
+              "title": "Coût en points"
+            }
+          }
+        },
+        "order": 12
+      },
+      "file-d-envoi": {
+        "kind": "table",
+        "title": "File d’envoi",
+        "rows": {
+          "sample": [
+            {
+              "label": "En attente",
+              "detail": "25 min · 3 cartes"
+            }
+          ]
+        },
+        "order": 13
+      }
+    },
+    "actions": [
+      {
+        "id": "finir-avant-la-seance",
+        "label": "Démarrer 20 min (fin à 19 h 15)",
+        "verb": "finir-avant-la-seance",
+        "order": 2
+      },
+      {
+        "id": "demarrer",
+        "label": "Démarrer, ou Pause",
+        "verb": "demarrer",
+        "primary": true,
+        "order": 5
+      },
+      {
+        "id": "avancer-d-une-minute",
+        "label": "+1 min (test)",
+        "verb": "avancer-d-une-minute",
+        "order": 6
+      },
+      {
+        "id": "interrompre",
+        "label": "Interrompre",
+        "verb": "interrompre",
+        "order": 8
+      },
+      {
+        "id": "reviser",
+        "label": "Afficher la réponse",
+        "verb": "reviser",
+        "order": 9
+      },
+      {
+        "id": "reprendre-ici",
+        "label": "Reprendre ici",
+        "verb": "reprendre-ici",
+        "order": 10
+      },
+      {
+        "id": "synchroniser",
+        "label": "Synchroniser",
+        "verb": "synchroniser",
+        "order": 14
+      },
+      {
+        "id": "couper-le-reseau",
+        "label": "Mode : En ligne",
+        "verb": "couper-le-reseau",
+        "order": 15
+      },
+      {
+        "id": "appairer-un-telephone",
+        "label": "Appairer un téléphone",
+        "verb": "appairer-un-telephone",
+        "order": 16
+      }
+    ]
+  },
+  "acts": {
+    "taches": {
+      "calls": [
+        "POST /api/lease/claim",
+        "POST /api/lease/update",
+        "POST /api/outcomes"
+      ],
+      "leads_to": "same",
+      "on_device": "touchée pendant une session, elle met celle-ci en pause et en ouvre une nouvelle",
+      "buttons": [
+        ".task-item"
+      ]
+    },
+    "finir-avant-la-seance": {
+      "calls": [
+        "POST /api/lease/claim"
+      ],
+      "leads_to": "same",
+      "buttons": [
+        "#theatreFitBtn"
+      ]
+    },
+    "seances-deplacees": {
+      "leads_to": "same",
+      "on_device": "ne la montre plus sur cet appareil",
+      "buttons": [
+        "=Compris"
+      ]
+    },
+    "demarrer": {
+      "calls": [
+        "POST /api/lease/claim",
+        "POST /api/lease/update",
+        "POST /api/outcomes"
+      ],
+      "leads_to": "same",
+      "buttons": [
+        "#newSessionBtn"
+      ],
+      "saves": {
+        "#startPauseBtn": {
+          "#energySelect": "energie.niveau"
+        }
+      }
+    },
+    "avancer-d-une-minute": {
+      "calls": [
+        "POST /api/lease/update"
+      ],
+      "leads_to": "same",
+      "buttons": [
+        "#fastForwardBtn"
+      ]
+    },
+    "energie": {
+      "calls": [
+        "POST /api/lease/update",
+        "POST /api/outcomes"
+      ],
+      "leads_to": "focus.pause",
+      "on_device": "partent avec la session ; le minuteur arrivé à zéro la termine aussi",
+      "saves": {
+        "#completeSessionBtn": {
+          "#energySelect": "energie.niveau"
+        }
+      }
+    },
+    "interrompre": {
+      "calls": [
+        "POST /api/lease/update",
+        "POST /api/outcomes"
+      ],
+      "leads_to": "same",
+      "saves": {
+        "#abortSessionBtn": {
+          "#energySelect": "energie.niveau"
+        }
+      }
+    },
+    "reviser": {
+      "leads_to": "focus.cartes",
+      "buttons": [
+        "#revealAnswerBtn"
+      ]
+    },
+    "reprendre-ici": {
+      "calls": [
+        "POST /api/lease/claim"
+      ],
+      "leads_to": "same",
+      "buttons": [
+        "#takeoverBtn"
+      ]
+    },
+    "recompenses": {
+      "leads_to": "same",
+      "on_device": "les points et les récompenses restent sur cet appareil ; × demande un second appui, « Supprimer ? », dans les cinq secondes",
+      "buttons": [
+        "=Échanger",
+        "=×"
+      ]
+    },
+    "nouvelle-recompense": {
+      "leads_to": "same",
+      "on_device": "l’ajoute à la liste de cet appareil",
+      "saves": {
+        "#rewardForm": {
+          "#rewardLabel": "nouvelle-recompense.nom",
+          "#rewardCost": "nouvelle-recompense.cout"
+        }
+      }
+    },
+    "synchroniser": {
+      "calls": [
+        "POST /api/outcomes"
+      ],
+      "leads_to": "same",
+      "buttons": [
+        "#flushOutboxBtn"
+      ]
+    },
+    "couper-le-reseau": {
+      "leads_to": "same",
+      "on_device": "coupe ou rend le réseau à cette page, pour essayer",
+      "buttons": [
+        "#toggleOfflineBtn"
+      ]
+    },
+    "appairer-un-telephone": {
+      "calls": [
+        "POST /api/pair/new"
+      ],
+      "leads_to": "same",
+      "on_device": "affiche le code à taper sur le téléphone, sur le PC seulement",
+      "buttons": [
+        "#pairBtn"
+      ]
+    }
+  },
+  "loads": [
+    "GET /api/me",
+    "GET /api/tasks",
+    "GET /api/theatre",
+    "GET /api/lease",
+    "GET /api/lease/events"
+  ],
+  "states": [
+    "prêt",
+    "en cours",
+    "en pause",
+    "terminée",
+    "aucune tâche",
+    "session tenue par un autre appareil",
+    "l’autre appareil ne répond plus",
+    "séance de théâtre à venir",
+    "séance déplacée",
+    "hors ligne",
+    "envoi en attente",
+    "envoi rejeté, gardé sur l’appareil"
+  ],
+  "exists": true,
+  "viewports": [
+    "phone",
+    "computer"
+  ],
+  "open": {
+    "address": "/"
+  }
+}

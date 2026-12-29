@@ -1,0 +1,12 @@
+{
+  "v": 0,
+  "app": "focus",
+  "about": "Les parcours : qui, pour quoi, et par quels écrans. « by » nomme la pièce de la fiche que l’on touche.",
+  "journeys": [
+    {"id": "faire-une-session", "name": "Faire une session", "for": ["chacun, pour se concentrer"], "goal": "Avancer sur ce qui compte", "starts": "La liste des tâches", "steps": [{"screen": "focus.session", "by": "taches"}, {"screen": "focus.session", "by": "demarrer"}, {"screen": "focus.session", "by": "energie"}, {"screen": "focus.pause", "by": "recompense"}, {"screen": "focus.pause", "by": "nouvelle-session"}, {"screen": "focus.session"}], "ends": "La session est comptée, une autre commence."},
+    {"id": "reviser-ses-cartes", "name": "Réviser ses cartes", "for": ["chacun, pour réviser"], "goal": "Garder ce que l’on a appris", "starts": "Des cartes dues aujourd’hui", "steps": [{"screen": "focus.session", "by": "taches"}, {"screen": "focus.session", "by": "demarrer"}, {"screen": "focus.session", "by": "reviser"}, {"screen": "focus.cartes", "by": "note"}, {"screen": "focus.cartes", "by": "terminer"}, {"screen": "focus.pause"}], "ends": "Les notes sont parties, les cartes ont leur prochaine date."},
+    {"id": "continuer-sur-le-telephone", "name": "Continuer sur son téléphone", "for": ["le propriétaire du PC"], "goal": "Ne pas rester au bureau", "starts": "Une session en cours sur le PC", "steps": [{"screen": "focus.session", "by": "appairer-un-telephone"}, {"screen": "focus.session"}, {"screen": "focus.appairer", "by": "code"}, {"screen": "focus.session", "by": "reprendre-ici"}], "ends": "La session continue sur le téléphone."},
+    {"id": "finir-avant-une-repetition", "name": "Travailler avant une répétition", "for": ["un comédien"], "goal": "Partir à l’heure", "starts": "Une séance dans la journée", "steps": [{"screen": "focus.session", "by": "taches"}, {"screen": "focus.session", "by": "finir-avant-la-seance"}, {"screen": "focus.session", "by": "energie"}, {"screen": "focus.pause"}], "ends": "La session finit quinze minutes avant la séance."},
+    {"id": "s-offrir-une-recompense", "name": "S’offrir une récompense", "for": ["chacun, pour se concentrer"], "goal": "Se motiver", "starts": "Des points gagnés", "steps": [{"screen": "focus.session", "by": "nouvelle-recompense"}, {"screen": "focus.session", "by": "recompenses"}], "ends": "Les points sont dépensés, l’historique le dit."}
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "v": 0,
+  "id": "pause",
+  "app": "focus",
+  "name": "La pause",
+  "for": [
+    "chacun, pour se concentrer"
+  ],
+  "question": "Que faire de ma pause ?",
+  "status": "ok",
+  "describes": "target",
+  "note": "Elle s’affiche sous le minuteur. Les plantes viennent de Plantes, les récompenses d’Envies.",
+  "page": {
+    "v": 1,
+    "title": "La pause",
+    "about": "Que faire de ma pause ?",
+    "wireframe": true,
+    "panels": {
+      "tournee": {
+        "kind": "table",
+        "title": "Tournée : 3 plantes (~4 min)",
+        "rows": {
+          "sample": [
+            {
+              "label": "Monstera"
+            },
+            {
+              "label": "Pothos"
+            }
+          ]
+        },
+        "order": 0
+      },
+      "recompense": {
+        "kind": "keys",
+        "title": "Récompense : choisis-en une",
+        "rows": {
+          "sample": [
+            {
+              "label": "Un épisode",
+              "detail": "Envies · ~40 min"
+            },
+            {
+              "label": "Une partie",
+              "detail": "Jeux · ~30 min"
+            }
+          ]
+        },
+        "order": 2
+      }
+    },
+    "actions": [
+      {
+        "id": "ouvrir-plantes",
+        "label": "ouvrir Plantes",
+        "verb": "ouvrir-plantes",
+        "order": 1
+      },
+      {
+        "id": "nouvelle-session",
+        "label": "Démarrer",
+        "verb": "nouvelle-session",
+        "order": 3
+      }
+    ]
+  },
+  "acts": {
+    "ouvrir-plantes": {
+      "leads_to": "same",
+      "on_device": "ouvre l’app Plantes dans un nouvel onglet",
+      "buttons": [
+        "#breakRoundLink"
+      ]
+    },
+    "recompense": {
+      "calls": [
+        "POST /api/rewards/pick"
+      ],
+      "leads_to": "same",
+      "buttons": [
+        "entry-id=*"
+      ]
+    },
+    "nouvelle-session": {
+      "calls": [
+        "POST /api/lease/claim"
+      ],
+      "leads_to": "focus.session",
+      "buttons": [
+        "#startPauseBtn"
+      ]
+    }
+  },
+  "loads": [
+    "GET /api/plantes/pause",
+    "GET /api/rewards/offer"
+  ],
+  "states": [
+    "pause seule",
+    "tournée de plantes",
+    "trois récompenses offertes",
+    "récompense choisie",
+    "choix non envoyé"
+  ],
+  "exists": true,
+  "viewports": [
+    "phone",
+    "computer"
+  ],
+  "open": {
+    "address": "/",
+    "when": "une session vient d’être terminée sur cet appareil"
+  }
+}
