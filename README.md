@@ -10,9 +10,13 @@ Python 3.10 or later.
 
 ```bash
 pip install -e .
+focus-connector serve --root <folder of the brain>     # http://127.0.0.1:8765, stopped by focus-connector stop
 focus-connector --help
 pip install pytest && pytest     # the tests
 ```
+
+On Windows, `install.ps1` prints what is left to install, and `install.ps1 -Apply` does it. Run it again in a new clone:
+the command then loads that clone.
 
 ## Your data
 
