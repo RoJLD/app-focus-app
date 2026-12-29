@@ -351,8 +351,10 @@ class Connector:
                                         "recorded without its item: the connector never served this task_id"))
         if answer["status"] == "recorded":
             self._wake.set()
-            # the hub's bus, once the ledger holds the outcome: a replay (duplicate) sends nothing again
-            self.bus.publish_session_fin(recorded)
+            # the hub's bus, once the ledger holds the outcome: a replay (duplicate) sends nothing again, nor does an
+            # energy chosen once the session is over (no time, no card): that session has already been announced
+            if event["ended_at_ms"] > event["started_at_ms"] or event["card_results"] or event["outcome"] != "paused":
+                self.bus.publish_session_fin(recorded)
         return 200, body
 
     def health(self) -> dict:
