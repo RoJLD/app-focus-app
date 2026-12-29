@@ -11,7 +11,7 @@ format, listed below with its version. The rule is tolerant readers, strict writ
   and the fixtures of its older version, `fixtures/formats/<format>/v<N>/older.*`, which the tests read
   (`tests/conftest.py`, `old_formats`); an optional field added is a patch.
 
-The connector's formats below come with `wi-app-focus-brain-connector` (`src/focus_connector/`, `docs/connector.md`).
+The connector's formats below come with `wi-app-focus-brain-connector` (`src/focus_connector/`).
 
 | Format | Where | Version | Unknown field or key (read mode) | Higher `v` |
 |---|---|---|---|---|

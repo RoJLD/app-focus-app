@@ -64,6 +64,13 @@ function Get-ConnectorExe {
     }
     return $null
 }
+# Whether Python loads the package from this checkout: another clone's install puts the same command on the PATH.
+function Test-ThisCheckout {
+    $py = Get-Python
+    if (-not $py) { return $false }
+    $here = & $py -c "import os, sys, importlib.util as u; sys.path = [p for p in sys.path if p]; s = u.find_spec('focus_connector'); r = lambda p: os.path.normcase(os.path.realpath(p)); print(bool(s and s.origin and r(s.origin).startswith(os.path.join(r(sys.argv[1]), ''))))" (Join-Path $root 'src')
+    return "$here".Trim() -eq 'True'
+}
 function Get-Tailscale {
     $cmd = Get-Command tailscale -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
@@ -106,7 +113,7 @@ $steps = @(
        done = { $p = Get-Python; if (-not $p) { $false } else { [bool](& $p -c 'import sys; print(sys.version_info >= (3, 10))' | Select-String -SimpleMatch 'True' -Quiet) } }
        run = { throw 'install Python 3.10 or later (https://www.python.org), then run this again' } },
     @{ name = 'package'; what = 'the focus-connector command, from this checkout (pip install -e .)'
-       done = { [bool](Get-Command focus-connector -ErrorAction SilentlyContinue) -or [bool](Get-ConnectorExe) }
+       done = { ([bool](Get-Command focus-connector -ErrorAction SilentlyContinue) -or [bool](Get-ConnectorExe)) -and (Test-ThisCheckout) }
        run = { & (Get-Python) -m pip install -e $root; if ($LASTEXITCODE) { throw "pip install failed ($LASTEXITCODE)" } } },
     @{ name = 'path'; what = "focus-connector on the PATH (brain up focus runs it by name)$(if (-not (Get-Command focus-connector -ErrorAction SilentlyContinue) -and (Get-ConnectorExe)) { ': add ' + (Split-Path -Parent (Get-ConnectorExe)) + ' to your user PATH' })"
        done = { [bool](Get-Command focus-connector -ErrorAction SilentlyContinue) }
