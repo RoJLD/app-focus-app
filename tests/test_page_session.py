@@ -294,8 +294,8 @@ def test_the_session_left_before_the_one_ended_offline_keeps_the_state_it_was_le
 
 
 def test_the_break_is_the_ended_session_s_even_if_the_lease_changes_meanwhile():
-    assert run(["isHeldLocally", "finalizeSession"], """
-      state.lease = own("b", { task_id: "t" });
+    assert run(["isHeldLocally", "forgetEnded", "finalizeSession"], """
+      state.lease = own("b", { task_id: "t" }); state.session = {};
       finalizeSession("completed");
       state.lease = null;
       sent({ actual_min: 1 });
@@ -342,20 +342,21 @@ ENERGY = """
 
 
 def test_the_energy_chosen_after_the_end_is_kept_whether_the_end_has_left_or_not():
-    assert run(["isHeldLocally", "emitSegment", "recordEnergy"], """
+    assert run(["emitSegment", "recordEnergy"], """
       state.lease = own("s", { task_id: "t" });
       choose("2");                                       // during the session: it leaves with the end
       const during = queue();
-      emitSegment("completed"); state.lease.state = "completed";
+      state.session.ended = { session_id: "s", task_id: "t" };
+      emitSegment("completed");
       choose("4");                                       // the end has not left yet: it says it
       const waiting = queue();
       state.unsentEventIds.delete("e1");                 // sent, answered or not
       choose("5"); choose("1");
       const after = queue();
-      state.lease.holder_device_id = "phone"; choose("2");
-      console.log(JSON.stringify([during, waiting, after, queue().length, points]));
+      state.unsentEventIds.clear(); state.lease = own("other", { task_id: "u" }); choose("2");   // another lease was adopted
+      console.log(JSON.stringify([during, waiting, after, state.outbox.map(e => e.session_id + e.task_id), points]));
       process.exit(0);
-    """, ENERGY) == [[], [["e1", "completed", 1, 4]], [["e1", "completed", 1, 4], ["e2", "paused", 0, 1]], 2, 1]
+    """, ENERGY) == [[], [["e1", "completed", 1, 4]], [["e1", "completed", 1, 4], ["e2", "paused", 0, 1]], ["st", "st", "st"], 1]
 
 
 def test_an_event_being_sent_no_longer_changes():
@@ -376,3 +377,20 @@ def test_a_new_session_forgets_the_energy_of_the_one_before():
       const select = { value: "5" }, $ = () => select, now = () => 0, uuidv7 = () => "b", SCHEMA_VERSION = "1", LEASE_TTL_MS = 1;
       const scheduleEndNotification = () => {}, syncLease = () => {};
     """) == "3"
+
+
+def test_a_session_ended_resumed_or_taken_over_here_does_not_inherit_the_energy_of_the_one_before():
+    before = """
+      const select = { value: "5" }, $ = () => select, now = () => 0, remainingSec = () => 60, activeTask = () => null;
+      const liveElsewhere = () => false, scheduleEndNotification = () => {}, getTask = () => null, startBreak = () => {};
+      const changeState = c => Object.assign(state.lease, c), window = {};
+      let finalizing = false, endNotificationTimer, left; const emitSegment = async () => { left = select.value; return null; };
+      const old = holder => { select.value = "5"; state.lease = own("a", { task_id: "t", state: "paused", holder_device_id: holder });
+        state.session = { segmentStartedAtMs: null, ratedCards: [], cardResults: [], ended: { session_id: "b" } }; };
+    """
+    assert run(["isHeldLocally", "forgetEnded", "finalizeSession", "startSession", "takeOver"], """
+      old("pc"); startSession(); const resumed = [select.value, state.session.ended];
+      old("pc"); await finalizeSession("completed"); const ended = [left, state.session.ended.session_id];
+      old("phone"); const taken = takeOver(); answer({ status: 200, body: { lease: own("a", { state: "paused" }) } }); await taken;
+      console.log(JSON.stringify([resumed, ended, [select.value, state.session.ended ?? null]]));
+    """, before) == [["3", None], ["3", "a"], ["3", None]]
