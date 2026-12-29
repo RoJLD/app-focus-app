@@ -2,8 +2,9 @@
 person's home folder. The shapes are those of the app kit's own check (github.com/RoJLD/app-kit,
 kit/web/src/testing/personal.ts). It reads today's files, not the history, and is no proof.
 
-A line that has to stay says why, with ``personal:allow``."""
+A line that has to stay says why, with ``personal:allow`` (or ``gitleaks:allow``, another tool's mark)."""
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -12,7 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY_FILE = re.compile(r"(^|/)(\.env(\.(?!example$|sample$|template$)[^/]+)?|id_(rsa|ed25519|ecdsa|dsa)|[^/]+\.(pem|key|p12|pfx|jks))$", re.IGNORECASE)
-BINARY = re.compile(r"\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf|zip|gz|pdf|xlsx|db|sqlite)$", re.IGNORECASE)
+BINARY = re.compile(r"\.(png|jpe?g|gif|webp|avif|ico|bmp|tiff?|woff2?|ttf|otf|eot|zip|gz|tgz|tar|bz2|xz|7z|pdf|xlsx|mp[34]|wav|ogg|webm|db|sqlite)$", re.IGNORECASE)
 NOBODY = ("user|username|name|you|me|public|default|example|shared|administrator|runneradmin|runner|node|app|site|pwuser|ubuntu|"
           "vscode|vagrant|docker|git|circleci|jovyan|ec2-user|www-data")
 PERSON = rf"(?!(?i:{NOBODY})(?![\w.-]))[^\W_][\w.-]*"
@@ -33,14 +34,16 @@ def personal(path: str, text: str) -> list[str]:
     """What the file holds that is somebody's, by its line, never the value."""
     found = [f"{path}: a file of keys"] if KEY_FILE.search(path) else []
     for number, line in enumerate(text.splitlines(), 1):
-        if "personal:allow" not in line:
+        if not re.search(r"(?:personal|gitleaks|public-check):allow", line):
             found += [f"{path}:{number}: {what}" for what, shape in SHAPES.items() if re.search(shape, line)]
     return found
 
 
 def tracked() -> list[str]:
+    # Of this folder alone: a hook that runs the tests hands on GIT_DIR and its kin, which name another repository.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"LC_ALL": "C"}
     try:
-        run = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, timeout=60, check=False)
+        run = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, timeout=60, check=False, env=env)
     except FileNotFoundError:
         pytest.skip("git is not installed")
     if run.returncode and b"not a git repository" in run.stderr:
@@ -49,16 +52,34 @@ def tracked() -> list[str]:
     return [name for name in run.stdout.decode("utf-8").split("\0") if name]
 
 
+def read(root: Path, name: str) -> list[str]:
+    """What one tracked file holds. A picture, a link or a file deleted here is known by its name alone."""
+    file = root / name
+    if BINARY.search(name) or file.is_symlink() or not file.is_file():
+        return personal(name, "")
+    raw = file.read_bytes()
+    try:
+        text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8")
+    except UnicodeDecodeError:
+        text = "\0"
+    return [*personal(name, ""), f"{name}: not read as text"] if "\0" in text else personal(name, text)
+
+
 def test_no_tracked_file_holds_something_personal():
     names = tracked()
-    assert names
-    found = []
-    for name in names:
-        file = ROOT / name
-        if not file.is_file():  # deleted here and not committed yet
-            continue
-        found += personal(name, "" if BINARY.search(name) else file.read_text(encoding="utf-8"))
-    assert found == []
+    assert "README.md" in names
+    assert [line for name in names for line in read(ROOT, name)] == []
+
+
+def test_a_file_that_is_not_plain_text_is_never_passed_over(tmp_path):
+    mail = "a.b@" + "gmail.com"
+    (tmp_path / "windows.txt").write_bytes(mail.encode("utf-16"))
+    (tmp_path / "bare.txt").write_bytes(mail.encode("utf-16-le"))
+    (tmp_path / "latin.txt").write_bytes("\xe9t\xe9".encode("latin-1"))
+    assert read(tmp_path, "windows.txt") == ["windows.txt:1: a personal mail address"]
+    assert read(tmp_path, "bare.txt") == ["bare.txt: not read as text"]
+    assert read(tmp_path, "latin.txt") == ["latin.txt: not read as text"]
+    assert read(tmp_path, "gone.pem") == ["gone.pem: a file of keys"]
 
 
 # Written in pieces: no line of this file has the shape it looks for.
