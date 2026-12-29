@@ -66,6 +66,25 @@ def test_a_card_without_text_or_seen_twice_is_skipped_with_its_reason(garden):
     assert read.skipped == {courses.SEEN_TWICE: 1, courses.NO_TEXT: 3}
 
 
+@pytest.mark.parametrize("bad", ["../secret", "a/b", "C:\\x", "", None, 3])
+def test_an_id_that_is_no_plain_name_is_refused_before_any_file_is_looked_for(tmp_path, garden, bad):
+    write(garden.parent / "secret.json", {"flashcards": [card("Outside", "Not to be read")]})
+    for data in ({"id": "garden", "lessons": [{"id": bad, "order": 1, "status": "published"}]}, {"id": bad, "lessons": []}):
+        write(garden / "course.json", data)
+        with pytest.raises(courses.CourseError, match="refused"):
+            courses.read([str(garden)])
+
+
+def test_half_a_character_or_a_bottomless_file_never_stops_the_reader(garden, lib):
+    lib.refresh()
+    quiz = garden / "quiz" / "water.json"
+    quiz.write_text('{"flashcards": [{"front": "Q \\ud800", "back": "A"}]}', encoding="utf-8")
+    assert courses.read([str(garden)]).skipped == {courses.NO_TEXT: 1}
+    quiz.write_text('{"flashcards": ' + "[" * 200_000, encoding="utf-8")
+    tasks, warnings = lib.tasks("http://x")
+    assert len(tasks) == 1 and "water.json" in warnings[0]["message"]
+
+
 def test_the_deck_serves_the_cards_of_several_courses_as_one_task(tmp_path, garden, lib):
     other = make_course(tmp_path / "content" / "orchard", "orchard")
     path = tmp_path / "state" / "academy" / "g.json"
