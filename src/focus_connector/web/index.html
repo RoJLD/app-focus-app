@@ -835,6 +835,7 @@
             if (left && isHeldLocally() && state.lease.state !== "completed") {
               state.pending = left.last;
               Object.assign(state.lease, left.last);
+              scheduleEndNotification();             // la fin que le serveur connaissait ne sonne plus
               newer = true;
             }
             persistLease();

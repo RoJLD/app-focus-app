@@ -279,15 +279,17 @@ def test_the_session_left_before_the_one_ended_offline_keeps_the_state_it_was_le
       answer({ status: 200, body: { lease: own("a", { ends_at_ms: 9000, revision: 4 }) } });
       await settle(); await settle();
       const l = state.lease;
-      console.log(JSON.stringify([l.session_id, l.state, l.remaining_sec_when_paused, bodies.at(-1), state.former]));
+      console.log(JSON.stringify([l.session_id, l.state, l.remaining_sec_when_paused, bodies.at(-1), state.former, armed]));
       process.exit(0);
     """.replace("LAST", json.dumps(last)), """
       let syncing = false, endNotificationTimer; const now = () => 0, uuidv7 = () => "b", SCHEMA_VERSION = "1", LEASE_TTL_MS = 1;
       state.isOffline = true; state.former = [];
-      const scheduleEndNotification = () => {}, emitSegment = () => { throw new Error("nothing to send"); };
+      const emitSegment = () => { throw new Error("nothing to send"); };
+      let armed = null;                               // the state for which the end's timer is set, if any
+      const scheduleEndNotification = () => { armed = state.lease && state.lease.state === "running" ? state.lease.session_id : null; };
     """)
     assert out == ["a", last["state"], last["remaining_sec_when_paused"],
-                   {"device_id": "pc", "session_id": "a", "revision": 4, **last}, []]
+                   {"device_id": "pc", "session_id": "a", "revision": 4, **last}, [], None]
 
 
 def test_the_break_is_the_ended_session_s_even_if_the_lease_changes_meanwhile():
