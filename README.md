@@ -29,6 +29,13 @@ in `theatre.json`, in that same folder, then restart the connector; without the 
 {"v": 1, "troupe": "my-troupe-app", "notebook": "my-notebook-app"}
 ```
 
+## What comes from the app kit
+
+The page's day and night and its palette are [app-kit](https://github.com/RoJLD/app-kit)'s: `web/ui/look.js` is its file, and
+`web/look.css` holds Focus's colours under its names. `tests/test_personal.py` looks for the same personal things as the kit's
+own check: keys, mail addresses, home folders. Most of the rest of the kit serves Node apps: Focus has its own server and store, in
+Python.
+
 ## The screens, as files
 
 `screens/` describes each screen: whom it is for, its question, its buttons, what each one saves and its states. The
