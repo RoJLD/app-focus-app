@@ -372,10 +372,8 @@
         <div style="font-size: 0.78rem; color: var(--muted);" id="backlinkDisplay"></div>
         <div class="timer-controls">
           <button id="startPauseBtn" class="primary" type="button">Démarrer</button>
-          <button id="fastForwardBtn" type="button" title="Test : avance le minuteur d'une minute">+1 min (test)</button>
           <button id="completeSessionBtn" class="success" type="button">Terminer</button>
           <button id="abortSessionBtn" class="danger" type="button">Interrompre</button>
-          <button id="newSessionBtn" type="button" class="hidden">Nouvelle session</button>
         </div>
         <div class="energy-row">
           <label for="energySelect">Énergie après la session</label>
@@ -447,6 +445,7 @@
     const FETCH_TIMEOUT_MS = 3000;     // ADR-001 : fetchTasks répond en 3 s, sinon cache local
     const RETRY_MIN_MS = 1000;         // file d'envoi : retry exponentiel 1 s → 60 s
     const RETRY_MAX_MS = 60000;
+    const ENERGY_SETTLE_MS = 1500;
     const TASKS_REFRESH_MS = 60000;
     const PAUSE_POLL_MS = 3000;        // la tournée de Plantes pour la pause : demandée toutes les 3 s…
     const PAUSE_POLL_FOR_MS = 180000;  // …pendant 3 min après la fin de la session
@@ -578,6 +577,7 @@
       rejected: [],
       retryDelayMs: RETRY_MIN_MS,
       flushing: false,
+      unsentEventIds: new Set(),  // les événements de la file jamais envoyés : l'énergie peut encore y changer
       syncedEventIds: [],
       syncLog: [],
       points: 0,
@@ -978,6 +978,7 @@
       state.leaseNote = "";
       state.session = { segmentStartedAtMs: running ? t : null, ratedCards: [], cardResults: [] };
       state.cardShownAtMs = Date.now();
+      $("energySelect").value = "3";   // le choix de la session d'avant ne vaut pas pour celle-ci
       persistLease();
       scheduleEndNotification();
       renderAll();
@@ -1227,6 +1228,7 @@
         card_results: state.session.cardResults.splice(0)
       };
       state.outbox.push(event);
+      state.unsentEventIds.add(event.event_id);
       awardPoints(event);
       await Promise.all([
         store.set("outbox", state.outbox),
@@ -1236,6 +1238,29 @@
       if (!state.isOffline) flushOutbox();
       renderOutbox();
       return event;
+    }
+
+    // L'énergie choisie une fois la session terminée. La fin est peut-être déjà partie (elle part aussitôt) :
+    // si oui, le choix part dans un événement à lui, sans durée ni carte, donc sans minute ni point de plus.
+    let energyTimer = null;
+    function recordEnergy() {
+      const l = state.lease;
+      if (!l || l.state !== "completed" || !isHeldLocally()) return;   // avant la fin, il part avec elle
+      const post_energy = Number($("energySelect").value);
+      const waiting = state.outbox.filter(e => e.session_id === l.session_id && state.unsentEventIds.has(e.event_id)).pop();
+      if (waiting) waiting.post_energy = post_energy;
+      else {
+        const t = now(), event_id = uuidv7();
+        state.outbox.push({
+          schema_version: SCHEMA_VERSION, event_id, session_id: l.session_id, task_id: l.task_id, device_id: state.deviceId,
+          started_at_ms: t, ended_at_ms: t, actual_min: 0, outcome: "paused", post_energy, card_results: []
+        });
+        state.unsentEventIds.add(event_id);
+      }
+      store.set("outbox", state.outbox);
+      renderOutbox();
+      clearTimeout(energyTimer);
+      energyTimer = setTimeout(flushOutbox, ENERGY_SETTLE_MS);   // un choix repris aussitôt ne part qu'une fois
     }
 
     // ---------- Appairage ----------
@@ -1369,6 +1394,7 @@
       try {
         while (state.outbox.length && !state.isOffline) {
           const evt = state.outbox[0];
+          state.unsentEventIds.delete(evt.event_id);   // peut-être reçu, même sans réponse : il ne change plus
           let res;
           try {
             res = await callApi("/outcomes", {
@@ -1603,10 +1629,8 @@
       const running = mine && l.state === "running";
       $("startPauseBtn").textContent = running ? "Pause" : "Démarrer";
       $("startPauseBtn").disabled = !state.paired || liveElsewhere() || (!mine && !activeTask());
-      $("fastForwardBtn").disabled = !running;
       $("completeSessionBtn").disabled = !mine;
       $("abortSessionBtn").disabled = !mine;
-      $("newSessionBtn").classList.add("hidden");
 
       renderTheatre();
       renderTimer();
@@ -1623,23 +1647,14 @@
       else startSession();
     });
 
-    $("fastForwardBtn").addEventListener("click", () => {
-      if (!state.lease || state.lease.state !== "running" || !isHeldLocally()) return;
-      // Test : on décale le début du segment et la fin prévue d'une minute, comme si elle s'était écoulée.
-      state.session.segmentStartedAtMs -= 60000;
-      changeState({ ends_at_ms: state.lease.ends_at_ms - 60000 });
-      scheduleEndNotification();
-      renderTimer();
-    });
-
     $("completeSessionBtn").addEventListener("click", () => finalizeSession("completed"));
     $("abortSessionBtn").addEventListener("click", () => finalizeSession("aborted"));
+    $("energySelect").addEventListener("change", recordEnergy);
     $("theatreFitBtn").addEventListener("click", () => {
       const room = minutesBeforeSession(activeTask());   // recompté : le bouton a pu attendre
       if (room === null || room >= THEATRE_MIN_MIN) startSession(room);
       else renderTheatre();
     });
-    $("newSessionBtn").addEventListener("click", () => startSession());
 
     $("revealAnswerBtn").addEventListener("click", () => {
       const task = activeTask();

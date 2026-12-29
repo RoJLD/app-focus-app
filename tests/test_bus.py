@@ -321,6 +321,20 @@ def test_an_outcome_recorded_is_announced_once_and_a_replay_is_not(linked):
     assert health["bus"]["enabled"] and health["bus"]["sent"] == 1
 
 
+def test_an_energy_chosen_after_the_end_is_recorded_and_not_announced(linked):
+    tid = mapping.task_id("brain:x:y")
+    end = event_for(tid)
+    call(linked["port"], "POST", "/api/outcomes", end)
+    energy = {**end, "event_id": "0193a6f2-7c1e-7b3a-9f10-2c5d8e7f6a99", "started_at_ms": end["ended_at_ms"],
+              "actual_min": 0, "outcome": "paused", "post_energy": 5, "card_results": []}
+    status, body = call(linked["port"], "POST", "/api/outcomes", energy)
+    assert status == 200 and body["status"] == "recorded"
+    until(lambda: linked["broker"].messages)
+    time.sleep(0.3)
+    assert len(linked["broker"].messages) == 1
+    assert [(line["minutes"], line["post_energy"]) for line in ledger_lines(linked)][1] == (0, 5)
+
+
 def test_an_outcome_refused_by_the_contract_is_not_announced(linked):
     status, _ = call(linked["port"], "POST", "/api/outcomes", {"event_id": "x"})
     assert status == 422

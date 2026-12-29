@@ -145,12 +145,6 @@
         "order": 5
       },
       {
-        "id": "avancer-d-une-minute",
-        "label": "+1 min (test)",
-        "verb": "avancer-d-une-minute",
-        "order": 6
-      },
-      {
         "id": "interrompre",
         "label": "Interrompre",
         "verb": "interrompre",
@@ -224,23 +218,11 @@
         "POST /api/outcomes"
       ],
       "leads_to": "same",
-      "buttons": [
-        "#newSessionBtn"
-      ],
       "saves": {
         "#startPauseBtn": {
           "#energySelect": "energie.niveau"
         }
       }
-    },
-    "avancer-d-une-minute": {
-      "calls": [
-        "POST /api/lease/update"
-      ],
-      "leads_to": "same",
-      "buttons": [
-        "#fastForwardBtn"
-      ]
     },
     "energie": {
       "calls": [
@@ -248,7 +230,7 @@
         "POST /api/outcomes"
       ],
       "leads_to": "focus.pause",
-      "on_device": "partent avec la session ; le minuteur arrivé à zéro la termine aussi",
+      "on_device": "partent avec la session ; le minuteur arrivé à zéro la termine aussi. Choisie après la fin, l’énergie part à son tour",
       "saves": {
         "#completeSessionBtn": {
           "#energySelect": "energie.niveau"

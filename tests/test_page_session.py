@@ -283,6 +283,7 @@ def test_the_session_left_before_the_one_ended_offline_keeps_the_state_it_was_le
       process.exit(0);
     """.replace("LAST", json.dumps(last)), """
       let syncing = false, endNotificationTimer; const now = () => 0, uuidv7 = () => "b", SCHEMA_VERSION = "1", LEASE_TTL_MS = 1;
+      const select = { value: "5" }, $ = () => select;
       state.isOffline = true; state.former = [];
       const emitSegment = () => { throw new Error("nothing to send"); };
       let armed = null;                               // the state for which the end's timer is set, if any
@@ -327,3 +328,51 @@ def test_ratings_made_in_a_pause_leave_when_another_device_takes_over():
     """
     before = "let emitSegment, endNotificationTimer; const scheduleEndNotification = () => {};"
     assert run(["isHeldLocally", "adopt"], script, before) == [[["paused", "pc"]], "phone"]
+
+
+ENERGY = """
+  const select = { value: "3" }, $ = () => select, sent = [], ENERGY_SETTLE_MS = 0, SCHEMA_VERSION = "1.1.0";
+  let n = 0, energyTimer; const uuidv7 = () => `e${++n}`, now = () => 60001, renderOutbox = () => {}, awardPoints = () => { points++; };
+  let points = 0; const flushOutbox = () => {};
+  Object.assign(state, { outbox: [], unsentEventIds: new Set(), awardedEventIds: [], history: [],
+    session: { segmentStartedAtMs: 1, cardResults: [] } });
+  const choose = v => { select.value = v; recordEnergy(); };
+  const queue = () => state.outbox.map(e => [e.event_id, e.outcome, e.actual_min, e.post_energy]);
+"""
+
+
+def test_the_energy_chosen_after_the_end_is_kept_whether_the_end_has_left_or_not():
+    assert run(["isHeldLocally", "emitSegment", "recordEnergy"], """
+      state.lease = own("s", { task_id: "t" });
+      choose("2");                                       // during the session: it leaves with the end
+      const during = queue();
+      emitSegment("completed"); state.lease.state = "completed";
+      choose("4");                                       // the end has not left yet: it says it
+      const waiting = queue();
+      state.unsentEventIds.delete("e1");                 // sent, answered or not
+      choose("5"); choose("1");
+      const after = queue();
+      state.lease.holder_device_id = "phone"; choose("2");
+      console.log(JSON.stringify([during, waiting, after, queue().length, points]));
+      process.exit(0);
+    """, ENERGY) == [[], [["e1", "completed", 1, 4]], [["e1", "completed", 1, 4], ["e2", "paused", 0, 1]], 2, 1]
+
+
+def test_an_event_being_sent_no_longer_changes():
+    assert run(["flushOutbox"], """
+      state.outbox = [{ event_id: "e1" }]; state.unsentEventIds = new Set(["e1"]);
+      flushOutbox();
+      console.log(JSON.stringify([...state.unsentEventIds]));
+      process.exit(0);
+    """, "let retryTimer; const callApi = () => new Promise(() => {});") == []
+
+
+def test_a_new_session_forgets_the_energy_of_the_one_before():
+    assert run(["isHeldLocally", "newSession"], """
+      state.lease = own("a", { state: "completed" });
+      newSession({ task_id: "t", estimated_min: 25 }, true);
+      console.log(JSON.stringify(select.value));
+    """, """
+      const select = { value: "5" }, $ = () => select, now = () => 0, uuidv7 = () => "b", SCHEMA_VERSION = "1", LEASE_TTL_MS = 1;
+      const scheduleEndNotification = () => {}, syncLease = () => {};
+    """) == "3"
