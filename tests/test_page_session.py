@@ -14,12 +14,13 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node runs 
 
 FAKES = """
 const state = { deviceId: "pc", paired: true, isOffline: false, pending: null, leaseLocal: false, seenRevision: null,
-  lease: null, rewards: [], rewardToDrop: null };
-const calls = [], stored = {};
+  lease: null, rewards: [], rewardToDrop: null, former: [] };
+const calls = [], bodies = [], stored = {};
 let answer, fail;                             // ends the call in flight
-const leaseCall = (path, body) => { calls.push([path, body && body.session_id]); return new Promise((r, no) => { answer = r; fail = no; }); };
+const leaseCall = (path, body) => { bodies.push(body); calls.push([path, body && body.session_id]); return new Promise((r, no) => { answer = r; fail = no; }); };
 let adopt = lease => { if (state.pending) state.lease.revision = lease.revision; else state.lease = lease; };
 const renderAll = () => {}, renderRewards = () => {};
+let persistLease = () => {};
 const store = { set: (k, v) => { stored[k] = v; } };
 const document = { querySelector: () => null };
 const settle = () => new Promise(r => setImmediate(r));
@@ -175,7 +176,7 @@ def test_the_claim_and_the_heartbeat_of_a_former_session_are_not_adopted():
       await settle(); await settle();
       console.log(JSON.stringify([afterClaim, state.lease.session_id]));
       process.exit(0);
-    """, "let syncing = false; const eventsUp = true, persistLease = () => {};")
+    """, "let syncing = false; const eventsUp = true;")
     assert out == ["b", "c"]
 
 
@@ -262,17 +263,55 @@ def test_an_end_pressed_without_network_is_said_once_the_network_is_back():
     """, "let syncing = false;") == [True, "completed", "completed", ["/lease", "/lease", "/lease/update"]]
 
 
-def test_the_session_before_the_one_ended_offline_comes_back_paused():
-    assert run(["isHeldLocally", "syncLease"], """
-      state.lease = own("b", { state: "completed" }); state.leaseLocal = true;
+PAUSED = {"state": "paused", "ends_at_ms": None, "remaining_sec_when_paused": 1200}
+ENDED = {"state": "completed", "ends_at_ms": None, "remaining_sec_when_paused": 0}
+
+
+@pytest.mark.parametrize("last", [PAUSED, ENDED])
+def test_the_session_left_before_the_one_ended_offline_keeps_the_state_it_was_left_in(last):
+    out = run(["isHeldLocally", "newSession", "adopt", "syncLease"], """
+      state.lease = own("a", LAST);                   // left offline: the server still has it running
+      state.pending = LAST;
+      newSession({ task_id: "t2", estimated_min: 25 }, true);
+      state.isOffline = false;
+      Object.assign(state.lease, { state: "completed", ends_at_ms: null, remaining_sec_when_paused: 0 });
       syncLease();
-      answer({ status: 200, body: { lease: own("a", { ends_at_ms: 9000 }) } });
+      answer({ status: 200, body: { lease: own("a", { ends_at_ms: 9000, revision: 4 }) } });
       await settle(); await settle();
-      console.log(JSON.stringify([state.lease.session_id, state.lease.state, calls]));
+      const l = state.lease;
+      console.log(JSON.stringify([l.session_id, l.state, l.remaining_sec_when_paused, bodies.at(-1), state.former]));
       process.exit(0);
-    """, """let syncing = false;
-      const pauseSession = () => { state.lease.state = "paused"; state.pending = { state: "paused" }; };
-    """) == ["a", "paused", [["/lease", None], ["/lease/update", "a"]]]
+    """.replace("LAST", json.dumps(last)), """
+      let syncing = false, endNotificationTimer; const now = () => 0, uuidv7 = () => "b", SCHEMA_VERSION = "1", LEASE_TTL_MS = 1;
+      state.isOffline = true; state.former = [];
+      const scheduleEndNotification = () => {}, emitSegment = () => { throw new Error("nothing to send"); };
+    """)
+    assert out == ["a", last["state"], last["remaining_sec_when_paused"],
+                   {"device_id": "pc", "session_id": "a", "revision": 4, **last}, []]
+
+
+def test_the_break_is_the_ended_session_s_even_if_the_lease_changes_meanwhile():
+    assert run(["isHeldLocally", "finalizeSession"], """
+      state.lease = own("b", { task_id: "t" });
+      finalizeSession("completed");
+      state.lease = null;
+      sent({ actual_min: 1 });
+      await settle();
+      console.log(JSON.stringify([breaks, finalizing]));
+    """, """
+      let finalizing = false, sent, endNotificationTimer; const breaks = [];
+      const remainingSec = () => 0, changeState = c => Object.assign(state.lease, c), getTask = () => null, notify = () => {};
+      const emitSegment = () => new Promise(r => { sent = r; }), startBreak = id => breaks.push(id);
+    """) == [["b"], False]
+
+
+def test_a_session_stored_by_an_older_version_keeps_the_cards_it_has_rated():
+    line = re.search(r"^ *if \(!state\.session\.ratedCards\).*$", PAGE, re.M).group(0)
+    assert run([], f"""
+      state.session = {{ cardIndex: 2, cardResults: [{{ card_id: "c1" }}, {{ card_id: "c2" }}] }};
+      {line}
+      console.log(JSON.stringify(state.session.ratedCards));
+    """) == ["c1", "c2"]
 
 
 def test_ratings_made_in_a_pause_leave_when_another_device_takes_over():
@@ -284,5 +323,5 @@ def test_ratings_made_in_a_pause_leave_when_another_device_takes_over():
       adopt(own("a", { state: "paused", holder_device_id: "phone", revision: 2 }));
       console.log(JSON.stringify([sent, state.lease.holder_device_id]));
     """
-    before = "let emitSegment, endNotificationTimer; const persistLease = () => {}, scheduleEndNotification = () => {};"
+    before = "let emitSegment, endNotificationTimer; const scheduleEndNotification = () => {};"
     assert run(["isHeldLocally", "adopt"], script, before) == [[["paused", "pc"]], "phone"]

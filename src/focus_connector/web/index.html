@@ -568,6 +568,7 @@
       selectedTaskId: null,
       session: { segmentStartedAtMs: null, ratedCards: [], cardResults: [] },
       cardShownAtMs: Date.now(),
+      former: [],                 // les sessions quittées ici, tant que le serveur n'a pas répondu
       shownCard: null,            // la carte dont la réponse est affichée
       rewardToDrop: null,         // la récompense dont « × » attend sa confirmation
       tasks: [],
@@ -765,7 +766,7 @@
     // et le bail est libre. Il ne compte qu'une fois chaque instant, pour l'appareil qui tenait le bail (RISK-03).
 
     function persistLease() {
-      store.set("lease", { lease: state.lease, local: state.leaseLocal, pending: state.pending, seen: state.seenRevision });
+      store.set("lease", { lease: state.lease, local: state.leaseLocal, pending: state.pending, seen: state.seenRevision, former: state.former });
       store.set("session", state.session);
     }
 
@@ -828,11 +829,15 @@
             state.leaseLocal = false;              // seulement une fois lu : sans réponse, la fin reste à dire
             keepOurs(body.lease);
             adopt(body.lease);
-            // La session d'avant, que celle-ci avait mise en pause sans pouvoir le dire au serveur.
-            if (state.lease && state.lease.session_id !== l.session_id && state.lease.state === "running" && isHeldLocally()) {
-              pauseSession();
+            // Une session d'avant, quittée ici (en pause ou finie) sans avoir pu le dire au serveur : on le lui dit.
+            const left = state.former.find(f => state.lease && f.session_id === state.lease.session_id);
+            state.former = [];
+            if (left && isHeldLocally() && state.lease.state !== "completed") {
+              state.pending = left.last;
+              Object.assign(state.lease, left.last);
               newer = true;
             }
+            persistLease();
             return;
           }
           const { status, body } = await leaseCall("/lease/claim", {
@@ -842,6 +847,7 @@
           if (stale(l)) return;
           if (status === 200 || status === 409) {
             state.leaseLocal = false;
+            state.former = [];
             if (status === 409) state.leaseNote = `Session refusée : ${body.message || body.conflict}.`;
             else keepOurs(body.lease);
             adopt(body.lease);
@@ -951,6 +957,10 @@
       const t = now();
       const rem = (minutes || task.estimated_min) * 60;
       state.seenRevision = state.lease ? state.lease.revision : null;
+      if (isHeldLocally()) {
+        const { session_id, state: at, ends_at_ms, remaining_sec_when_paused } = state.lease;
+        state.former = [...state.former, { session_id, last: { state: at, ends_at_ms, remaining_sec_when_paused } }].slice(-20);
+      }
       state.lease = {
         schema_version: SCHEMA_VERSION,
         session_id: uuidv7(),
@@ -1029,12 +1039,13 @@
       const rem = remainingSec();
       changeState({ state: "completed", ends_at_ms: null, remaining_sec_when_paused: rem });
       clearTimeout(endNotificationTimer);
+      const { session_id, task_id } = state.lease;   // le bail peut changer pendant l'envoi
       const event = await emitSegment(outcome);
-      const task = getTask(state.lease.task_id);
+      const task = getTask(task_id);
       if (outcome === "completed" && task) {
         notify("Session terminée", `${task.title}${event ? ` (${event.actual_min} min)` : ""}`);
       }
-      if (outcome === "completed") startBreak(state.lease.session_id);
+      if (outcome === "completed") startBreak(session_id);
       finalizing = false;
       renderAll();
     }
@@ -1759,6 +1770,7 @@
         state.lease = lease.lease;
         state.leaseLocal = !!lease.local;
         state.pending = lease.pending || null;
+        state.former = lease.former || [];
         state.seenRevision = lease.seen === undefined ? null : lease.seen;
         if (session) state.session = session;
         // Une session gardée par une version d'avant : ses notes encore là disent les cartes déjà vues.
