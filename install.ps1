@@ -68,7 +68,7 @@ function Get-ConnectorExe {
 function Test-ThisCheckout {
     $py = Get-Python
     if (-not $py) { return $false }
-    $here = & $py -c "import os, sys, importlib.util as u; s = u.find_spec('focus_connector'); r = lambda p: os.path.normcase(os.path.realpath(p)); print(bool(s and s.origin and r(s.origin).startswith(os.path.join(r(sys.argv[1]), ''))))" (Join-Path $root 'src')
+    $here = & $py -c "import os, sys, importlib.util as u; sys.path = [p for p in sys.path if p]; s = u.find_spec('focus_connector'); r = lambda p: os.path.normcase(os.path.realpath(p)); print(bool(s and s.origin and r(s.origin).startswith(os.path.join(r(sys.argv[1]), ''))))" (Join-Path $root 'src')
     return "$here".Trim() -eq 'True'
 }
 function Get-Tailscale {

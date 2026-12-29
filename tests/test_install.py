@@ -63,13 +63,13 @@ def test_a_command_installed_from_another_clone_is_still_to_install(tmp_path):
     if not loaded or not Path(loaded).resolve().is_relative_to(ROOT / "src"):
         pytest.skip("Python does not load this checkout")
     clone, state = tmp_path / "clone", tmp_path / "state"
-    clone.mkdir()
+    shutil.copytree(ROOT / "src" / "focus_connector", clone / "src" / "focus_connector")
     state.mkdir()
     shutil.copy(ROOT / "install.ps1", clone)
     env = {**os.environ, "FOCUS_CONNECTOR_HOME": str(state)}
     for folder, said in ((ROOT, "done"), (clone, "todo")):
         run = subprocess.run([SHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(folder / "install.ps1")],
-                             capture_output=True, text=True, env=env, timeout=120, check=False)
+                             capture_output=True, text=True, env=env, cwd=folder / "src", timeout=120, check=False)
         assert run.returncode == 0, run.stderr
         assert re.search(rf"^\[{said}\] package", run.stdout, flags=re.MULTILINE), run.stdout
 

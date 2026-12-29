@@ -16,7 +16,7 @@ pip install pytest && pytest     # the tests
 ```
 
 On Windows, `install.ps1` prints what is left to install, and `install.ps1 -Apply` does it. Run it again in a new clone:
-the command then loads that clone.
+the command then loads that clone, once the server is stopped and started again.
 
 ## Your data
 
