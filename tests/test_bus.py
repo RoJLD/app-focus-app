@@ -23,7 +23,7 @@ def _string(body: bytes, at: int) -> tuple[str, int]:
     return body[at + 2:at + 2 + n].decode("utf-8"), at + 2 + n
 
 
-PUBLISHERS = ("plantes", "envies", "demo-troupe", "demo-notebook")   # the other apps the tests speak for
+PUBLISHERS = ("plantes", "envies", "demo-troupe", "demo-notebook", "demo-director")   # the other apps the tests speak for
 
 
 class Broker:

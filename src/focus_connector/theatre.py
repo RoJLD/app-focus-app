@@ -1,20 +1,22 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """The theatre in the focus app: the next session, a session that moved, the lines still to learn.
 
-Two apps may say it on the hub's bus, each only once the person ticked it there: the *troupe*'s (the organiser's
-agenda) and the *notebook* (the actor's own). This code names neither: ``<state>/theatre.json`` does, on the PC that
-runs them (:func:`load_apps`), as their identities on the bus:
+Three apps may say it on the hub's bus, each only once the person ticked it there: the *troupe*'s (the organiser's
+agenda), the *notebook* (the actor's own) and the *director*'s (the rehearsals of the shows they follow). This code names
+none of them: ``<state>/theatre.json`` does, on the PC that runs them (:func:`load_apps`), as their identities on the bus:
 
-    {"v": 1, "troupe": "my-troupe-app", "notebook": "my-notebook-app"}
+    {"v": 1, "troupe": "my-troupe-app", "notebook": "my-notebook-app", "director": "my-director-app"}
 
-Either may be left out; without the file, nothing is read. Their topics and data, never a person's name, a place or a
+Any may be left out; without the file, nothing is read. Their topics and data, never a person's name, a place or a
 word of a play:
 
 - ``hub/<app>/etat/agenda`` (retained), the next two months: ``{items: [{id, date, heure?, fin?, titre, genre?,
-  lien?}], updatedAt}``. A session has the same ``id`` in both apps: the two agendas are merged by it, the notebook's
-  first, since its ``heure`` is the one the person is expected at. What has started or passed is left out.
+  lien?}], updatedAt}``. A session has the same ``id`` in every app: the agendas are merged by it, the notebook's
+  first, since its ``heure`` is the one the person is expected at, then the troupe's, where the session is written, then
+  the director's, a copy of it. What has started or passed is left out.
 - ``hub/<app>/seance_deplacee`` (an event, not retained: seen only while the connector runs): ``{id, titre, avant:
-  {date, heure}, apres: {date, heure}}``. Both apps may say the same move: one notice per session (:meth:`_move`).
+  {date, heure}, apres: {date, heure}}``. The troupe's app and the notebook may say the same move: one notice per session
+  (:meth:`_move`). The director's app says none.
 - ``hub/<notebook>/etat/textes`` (retained): ``{items: [{id, titre, scenes, total, pour?, lien?}], updatedAt}``,
   a count of scenes per show. Each show is one focus task (:meth:`Theatre.tasks`).
 
@@ -53,16 +55,17 @@ _APP = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")   # an identity on the bus: one 
 
 @dataclass(frozen=True)
 class Apps:
-    """The two apps' identities on the bus, "" for one that is not set; ``error``: why the file was set aside."""
+    """The apps' identities on the bus, "" for one that is not set; ``error``: why the file was set aside."""
 
     troupe: str = ""
     notebook: str = ""
+    director: str = ""
     error: str = ""
 
     @property
     def agendas(self) -> dict[str, str]:
-        """Topic -> app, the notebook first."""
-        return {f"hub/{app}/etat/agenda": app for app in (self.notebook, self.troupe) if app}
+        """Topic -> app, the one that wins on a session first."""
+        return {f"hub/{app}/etat/agenda": app for app in (self.notebook, self.troupe, self.director) if app}
 
     @property
     def moves(self) -> dict[str, str]:
@@ -91,11 +94,12 @@ def load_apps(state_dir: Path | str) -> Apps:
         return Apps(error=f"{APPS_FILE} has no version v")
     if doc["v"] > APPS_V:
         return Apps(error=f"{APPS_FILE} is of version {doc['v']}, newer than this connector's {APPS_V}")
-    names = [doc.get(k, "") for k in ("troupe", "notebook")]
+    names = [doc.get(k, "") for k in ("troupe", "notebook", "director")]
     if not all(isinstance(n, str) and (n == "" or _APP.match(n)) for n in names):
-        return Apps(error=f"{APPS_FILE}: troupe and notebook are identities on the bus (a-z, 0-9 and -)")
-    if names[0] and names[0] == names[1]:
-        return Apps(error=f"{APPS_FILE}: troupe and notebook are the same app")
+        return Apps(error=f"{APPS_FILE}: troupe, notebook and director are identities on the bus (a-z, 0-9 and -)")
+    named = [n for n in names if n]
+    if len(set(named)) < len(named):
+        return Apps(error=f"{APPS_FILE}: two of troupe, notebook and director are the same app")
     return Apps(*names)
 
 
@@ -174,7 +178,7 @@ def parse_move(payload: bytes, source: str) -> dict | None:
 
 
 class Theatre:
-    """The last word of the two theatre apps, in memory."""
+    """The last word of the theatre apps, in memory."""
 
     def __init__(self, now_ms: Callable[[], int], tz: dt.tzinfo | None = None, apps: Apps | None = None):
         self.now_ms, self.tz, self.apps = now_ms, tz, apps or Apps()
@@ -241,7 +245,10 @@ class Theatre:
         """The sessions not started yet, soonest first, each with ``starts_at_ms`` (null without an hour: such a
         session stays the whole of its day, after the others)."""
         with self._lock:
-            merged = {i["id"]: i for app in (self.apps.troupe, self.apps.notebook) for i in self._agendas.get(app, [])}   # the notebook wins
+            merged: dict[str, dict] = {}
+            for app in self._agenda_of.values():   # the first app that says a session wins
+                for i in self._agendas.get(app, []):
+                    merged.setdefault(i["id"], i)
         now, today, out = self.now_ms(), self._today().isoformat(), []
         for i in merged.values():
             at = self._start_ms(i["date"], i["heure"]) if "heure" in i else None

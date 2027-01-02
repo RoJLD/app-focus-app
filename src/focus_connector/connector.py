@@ -11,7 +11,7 @@ it once by ``event_id``: a replay answers 0x04 DUPLICATE_EVENT_IGNORED and appen
 then announced on the hub's bus as ``hub/focus/session_fin`` (:mod:`.bus`, off without ``HUB_BUS_URL``); the round Plantes
 proposes for the break after it (``hub/plantes/pause``) is kept by session for the PWA (:mod:`.plantes`), and three
 entries of Envies' reward pool (``hub/envies/etat/recompenses``) are offered after it, the owner's pick published as
-``hub/focus/recompense_choisie`` (:mod:`.rewards`). The two theatre apps' agendas, moved sessions and texts to learn
+``hub/focus/recompense_choisie`` (:mod:`.rewards`). The theatre apps' agendas, moved sessions and texts to learn
 are read there too (:mod:`.theatre`): the next session on the page, one task per show. The engine's ledger is
 the idempotency registry (FA-5); the connector keeps only the ``task_id -> external_ref`` map of the tasks it has
 served, so an outcome for a task that has left the queue since still reaches its item. An outcome for a task it never
