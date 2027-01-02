@@ -396,3 +396,28 @@ def test_a_session_ended_resumed_or_taken_over_here_does_not_inherit_the_energy_
       old("phone"); const taken = takeOver(); answer({ status: 200, body: { lease: own("a", { state: "paused" }) } }); await taken;
       console.log(JSON.stringify([resumed, ended, [select.value, state.session.ended ?? null]]));
     """, before) == [["3", None], ["3", "a"], ["3", None]]
+
+
+def test_an_address_opens_its_task_and_starts_it_unless_a_session_is_open():
+    out = run(["isHeldLocally", "liveElsewhere", "getTask", "openAskedTask"], """
+      const visit = (query, lease) => {
+        state.lease = lease; did.length = 0; location.href = "http://127.0.0.1:8765/" + query;
+        openAskedTask(new URL(location.href).searchParams);
+        return [...did, at];
+      };
+      const phone = expires_at_ms => own("s", { holder_device_id: "phone", expires_at_ms });
+      console.log(JSON.stringify([
+        visit("?tache=t1&demarrer=1", null), visit("?tache=t1", null), visit("?tache=gone&demarrer=1", null),
+        visit("?tache=t1&demarrer=1", own("s", { state: "paused" })),
+        visit("?tache=t1&demarrer=1", own("s", { state: "completed" })),
+        visit("?tache=t1&demarrer=1", phone(2000)), visit("?tache=t1&demarrer=1", phone(500)),
+        visit("?tache=t1&device=b", null)]));
+    """, """
+      state.tasks = [{ task_id: "t1" }];
+      const did = [], location = { href: "" }, now = () => 1000;
+      let at = "";
+      const history = { replaceState: (a, b, url) => { at = url.search; } };
+      const selectTask = id => did.push(id), startSession = () => did.push("start");
+    """)
+    started = ["t1", "start", ""]
+    assert out == [started, ["t1", ""], [""], [""], started, [""], started, ["t1", "?device=b"]]

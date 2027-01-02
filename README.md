@@ -18,6 +18,11 @@ pip install pytest && pytest     # the tests
 On Windows, `install.ps1` prints what is left to install, and `install.ps1 -Apply` does it. Run it again in a new clone:
 the command then loads that clone, once the server is stopped and started again.
 
+## Opened by another app
+
+On the PC, `http://127.0.0.1:8765/?tache=<task_id>` opens the page on that task (`GET /api/tasks` gives the ids), and
+`&demarrer=1` also starts its session. A session already open, here or on another device, is left as it is.
+
 ## Your data
 
 The app keeps its state in `~/.focus-connector` (or `$FOCUS_CONNECTOR_HOME`), outside this repository. The files in `fixtures/` are invented.
