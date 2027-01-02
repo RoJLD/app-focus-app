@@ -510,6 +510,9 @@
     const DEVICE_PARAM = IS_LOCAL ? (new URLSearchParams(location.search).get("device") || "").replace(/[^\w.-]/g, "").slice(0, 40) : "";
     const NS = DEVICE_PARAM ? `${DEVICE_PARAM}:` : "";
 
+    // Une autre app du PC ouvre la page sur une tâche : ?tache=<task_id>, et &demarrer=1 pour lancer la session.
+    const ASKED = IS_LOCAL ? new URLSearchParams(location.search) : new URLSearchParams();
+
     // ---------- Stockage persistant (IndexedDB, repli mémoire) ----------
 
     const store = (() => {
@@ -1025,6 +1028,22 @@
         return;
       }
       newSession(activeTask(), true, minutes);   // aucune session vivante ailleurs : une nouvelle, ici
+    }
+
+    // La tâche demandée par l'adresse. Une session ouverte reste la sienne, ici ou ailleurs ; une tâche inconnue ne
+    // change rien. L'adresse est vidée : un rechargement ne relance pas de session.
+    function openAskedTask(asked) {
+      const task = getTask(asked.get("tache"));
+      if (!asked.has("tache")) return;
+      const start = asked.get("demarrer") === "1";
+      const url = new URL(location.href);
+      url.searchParams.delete("tache");
+      url.searchParams.delete("demarrer");
+      history.replaceState(null, "", url);
+      const open = isHeldLocally() ? state.lease.state !== "completed" : liveElsewhere();
+      if (!task || open) return;
+      selectTask(task.task_id);
+      if (start) startSession();
     }
 
     function pauseSession() {
@@ -1819,9 +1838,8 @@
       }
       renderAll();
       flushOutbox();
-      fetchTasks();
+      const fresh = Promise.all([fetchTasks(), refreshLease()]);
       fetchTheatre();
-      refreshLease();
       openEvents();
       setInterval(() => { fetchTasks(); fetchTheatre(); }, TASKS_REFRESH_MS);
       setInterval(() => {
@@ -1831,6 +1849,8 @@
         }
       }, 500);
       setInterval(heartbeat, HEARTBEAT_MS);
+      await fresh;
+      openAskedTask(ASKED);
     }
 
     if ("serviceWorker" in navigator) {
