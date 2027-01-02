@@ -1,4 +1,4 @@
-"""The theatre on the focus app (focus_connector.theatre): the two apps <state>/theatre.json names, their agendas merged
+"""The theatre on the focus app (focus_connector.theatre): the apps <state>/theatre.json names, their agendas merged
 into the next session, a moved session told once, a task per show with lines to learn, read on the stand-in broker, and
 an app unchanged without them. The apps' names here are invented."""
 
@@ -25,7 +25,8 @@ MINE = "hub/demo-notebook/etat/agenda"
 MOVED = "hub/demo-troupe/seance_deplacee"
 MOVED_MINE = "hub/demo-notebook/seance_deplacee"
 TEXTS = "hub/demo-notebook/etat/textes"
-APPS = theatre.Apps("demo-troupe", "demo-notebook")
+FOLLOWED = "hub/demo-director/etat/agenda"
+APPS = theatre.Apps("demo-troupe", "demo-notebook", "demo-director")
 
 
 def message(topic, data, **envelope):
@@ -80,9 +81,13 @@ def name_the_apps(state_dir, **doc):
 
 def test_the_setting_names_the_apps_and_nothing_is_read_without_it(tmp_path):
     assert theatre.load_apps(tmp_path) == theatre.Apps() and theatre.Apps().topics == ()
-    name_the_apps(tmp_path, troupe="demo-troupe", notebook="demo-notebook")
+    name_the_apps(tmp_path, troupe="demo-troupe", notebook="demo-notebook", director="demo-director")
     apps = theatre.load_apps(tmp_path)
-    assert apps == APPS and sorted(apps.topics) == sorted([AGENDA, MINE, MOVED, MOVED_MINE, TEXTS])
+    assert apps == APPS and sorted(apps.topics) == sorted([AGENDA, MINE, FOLLOWED, MOVED, MOVED_MINE, TEXTS])
+    name_the_apps(tmp_path, director="demo-director")
+    assert theatre.load_apps(tmp_path).topics == (FOLLOWED,)           # the director's app says its agenda, nothing else
+    name_the_apps(tmp_path, troupe="demo-troupe", notebook="demo-notebook")
+    assert theatre.load_apps(tmp_path) == theatre.Apps("demo-troupe", "demo-notebook")   # a file written before the director
     name_the_apps(tmp_path, troupe="demo-troupe", later="ignored")
     assert theatre.load_apps(tmp_path).topics == (AGENDA, MOVED)       # one app alone: its topics only
     path = tmp_path / theatre.APPS_FILE
@@ -93,6 +98,7 @@ def test_the_setting_names_the_apps_and_nothing_is_read_without_it(tmp_path):
 @pytest.mark.parametrize("raw", [
     "{", "[]", "{}", '{"v": true, "troupe": "a"}', '{"v": 2, "troupe": "a"}', '{"v": 1, "troupe": "a/b"}',
     '{"v": 1, "notebook": "#"}', '{"v": 1, "troupe": 3}', '{"v": 1, "troupe": "a", "notebook": "a"}',
+    '{"v": 1, "director": "+"}', '{"v": 1, "troupe": "a", "director": "a"}', '{"v": 1, "notebook": "a", "director": "a"}',
 ])
 def test_a_setting_that_cannot_be_used_names_no_app_says_why_and_is_kept(tmp_path, now, raw):
     (tmp_path / theatre.APPS_FILE).write_text(raw, encoding="utf-8")
@@ -111,6 +117,19 @@ def test_the_two_agendas_are_one_and_the_notebook_s_hour_wins_whatever_comes_fir
     got = stage.upcoming()
     assert [(i["id"], i["heure"]) for i in got] == [("seance:3f2a", "20:15"), ("seance:77", "20:00")]
     assert got[0]["starts_at_ms"] == NOW + 3 * HOUR + HOUR // 4
+
+
+@pytest.mark.parametrize("order", [(FOLLOWED, AGENDA, MINE), (MINE, AGENDA, FOLLOWED)])
+def test_a_session_the_director_follows_is_shown_once_and_the_other_apps_win(stage, order):
+    agendas = {FOLLOWED: state(FOLLOWED, session("a", heure="18:00"), session("b", heure="18:30"), session("c", heure="21:00")),
+               AGENDA: state(AGENDA, session("a", heure="19:00"), session("b", heure="19:30")),
+               MINE: state(MINE, session("a", heure="20:00"))}
+    for topic in order:
+        assert stage.receive(topic, agendas[topic])
+    assert [(i["id"], i["heure"]) for i in stage.upcoming()] == [("b", "19:30"), ("a", "20:00"), ("c", "21:00")]
+    assert stage.receive(AGENDA, b"") and stage.receive(MINE, b"")      # the director's app alone is enough
+    assert [(i["id"], i["heure"]) for i in stage.upcoming()] == [("a", "18:00"), ("b", "18:30"), ("c", "21:00")]
+    assert not stage.receive("hub/demo-director/seance_deplacee", move("hub/demo-director/seance_deplacee"))
 
 
 def test_what_has_started_is_left_out_and_a_day_without_an_hour_stays_all_day_after_the_others(stage, now):
@@ -261,6 +280,26 @@ def test_from_the_broker_to_the_page_s_routes_and_the_ledger(env, now):  # noqa:
         assert rec["status"] == "recorded" and rec["external_ref"] == "demo-notebook:texte:9c1b" and "code" not in rec
         _, health = call(port, "GET", "/api/health")
         assert health["theatre"] == {"agendas": {"demo-troupe": 1}, "texts": 0, "moves": 0, "error": ""}
+    finally:
+        conn.stop()
+        httpd.shutdown()
+        httpd.server_close()
+        broker.close()
+
+
+def test_the_director_s_agenda_alone_reaches_the_page_s_route(env, now):  # noqa: F811
+    broker = Broker()
+    name_the_apps(env["state"], director="demo-director")
+    conn = connector.Connector(FAKE, env["state"], now_ms=now, tz=PARIS_WINTER, bus=bus.Bus(broker.url, "focus", SECRET))
+    httpd, port = served(conn)
+    try:
+        broker.publish_retained("demo-director", FOLLOWED, state(FOLLOWED, session()))
+        assert conn.listen_to_theatre(retry_s=0.05)
+        until(lambda: conn.theatre.upcoming())
+        _, body = call(port, "GET", "/api/theatre")
+        assert body["next"]["id"] == "seance:3f2a" and body["moves"] == [] and body["reading"] is True
+        _, health = call(port, "GET", "/api/health")
+        assert health["theatre"] == {"agendas": {"demo-director": 1}, "texts": None, "moves": 0, "error": ""}
     finally:
         conn.stop()
         httpd.shutdown()

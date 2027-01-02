@@ -27,11 +27,12 @@ On the PC, `http://127.0.0.1:8765/?tache=<task_id>` opens the page on that task 
 
 The app keeps its state in `~/.focus-connector` (or `$FOCUS_CONNECTOR_HOME`), outside this repository. The files in `fixtures/` are invented.
 
-Two theatre apps on the hub's bus can show their next session here and add the lines still to learn as tasks. Name them
-in `theatre.json`, in that same folder, then restart the connector; without the file, nothing changes:
+Three theatre apps on the hub's bus can show their next session here: the troupe's, the actor's notebook, which also adds the
+lines still to learn as tasks, and the director's. Name those you have in `theatre.json`, in that same folder, then restart the
+connector; without the file, nothing changes:
 
 ```json
-{"v": 1, "troupe": "my-troupe-app", "notebook": "my-notebook-app"}
+{"v": 1, "troupe": "my-troupe-app", "notebook": "my-notebook-app", "director": "my-director-app"}
 ```
 
 ## Revision cards
